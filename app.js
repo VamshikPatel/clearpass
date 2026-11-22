@@ -390,18 +390,6 @@ class StateStore {
     return true;
   }
 
-  // Simulator for Live Review Demonstration
-  simulateAdvanceStep(reqId) {
-    const req = this.state.requests.find(r => r.id === reqId);
-    if (!req || req.status !== 'in_progress') return;
-
-    const activeStep = req.steps.find(s => s.status === 'active');
-    if (!activeStep) return;
-
-    const desk = OFFICER_DESKS.find(d => d.id === activeStep.deskId);
-    const remark = desk ? desk.defaultRemark : 'Clearance audited and approved.';
-    this.processDeskAction(reqId, activeStep.deskId, 'approve', remark);
-  }
 }
 
 // Deterministic Cryptographic Hash Generator
@@ -846,22 +834,6 @@ class ClearPassUI {
         </div>
       </div>
 
-      <!-- Live Demonstration Helper for Review-2 Panel -->
-      ${activeReq.status === 'in_progress' ? `
-        <div style="background: rgba(232, 255, 71, 0.05); border: 1px solid rgba(232, 255, 71, 0.2); padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="color: var(--accent-volt); font-size: 13px;">⚡</span>
-            <span style="font-size: 12px; color: var(--text-bone);">
-              Currently waiting at <strong>${currentActiveStep ? currentActiveStep.fullName : 'Next Desk'}</strong>.
-              Log in as <strong>${currentActiveStep ? currentActiveStep.officerName : 'Officer'}</strong> to sign off, or click fast simulator:
-            </span>
-          </div>
-          <button class="btn-stark" id="btn-simulate-step" style="padding: 5px 12px; font-size: 10px; border-color: var(--accent-volt); color: var(--accent-volt);">
-            SIMULATE NEXT SIGN-OFF (DEMO) ➔
-          </button>
-        </div>
-      ` : ''}
-
       <!-- Sequential 5-Desk Grid (LIBRARY -> HOSTEL -> ACCOUNTS -> LAB -> HOD) -->
       <div class="rail-grid-steps">
         ${activeReq.steps.map(step => this.renderRailNodeHTML(step)).join('')}
@@ -870,14 +842,6 @@ class ClearPassUI {
       <!-- Certificate Drawer Unlocked on Completion for THIS Student -->
       ${activeReq.status === 'approved' ? this.renderArtifactDrawerHTML(activeReq) : ''}
     `;
-
-    const simBtn = railContainer.querySelector('#btn-simulate-step');
-    if (simBtn) {
-      simBtn.addEventListener('click', () => {
-        store.simulateAdvanceStep(activeReq.id);
-        this.showToast(`STEP APPROVED! ADVANCED TO NEXT DESK.`);
-      });
-    }
 
     const copyBtn = railContainer.querySelector('#btn-copy-verify-link');
     if (copyBtn) {
