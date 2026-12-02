@@ -642,11 +642,8 @@ class ClearPassUI {
       return;
     }
 
-    const navRect = navBar.getBoundingClientRect();
-    const btnRect = activeBtn.getBoundingClientRect();
-
-    slider.style.left = `${btnRect.left - navRect.left}px`;
-    slider.style.width = `${btnRect.width}px`;
+    slider.style.left = `${activeBtn.offsetLeft}px`;
+    slider.style.width = `${activeBtn.offsetWidth}px`;
   }
 
   renderActiveView() {
@@ -776,11 +773,8 @@ class ClearPassUI {
     const btn = activeBtn || container.querySelector(`.role-tab-btn[data-role="${store.state.loginTab}"]`);
     if (!btn) return;
 
-    const cRect = container.getBoundingClientRect();
-    const bRect = btn.getBoundingClientRect();
-
-    slider.style.left = `${bRect.left - cRect.left}px`;
-    slider.style.width = `${bRect.width}px`;
+    slider.style.left = `${btn.offsetLeft}px`;
+    slider.style.width = `${btn.offsetWidth}px`;
   }
 
   // 3. User-Isolated Student Dashboard
@@ -1395,4 +1389,12 @@ class ClearPassUI {
 // Initialize on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
   window.clearPassApp = new ClearPassUI();
+  const syncSliders = () => {
+    window.clearPassApp.updateNavPillSlider();
+    window.clearPassApp.updateLoginRoleSlider();
+  };
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncSliders);
+  }
+  window.addEventListener('resize', syncSliders);
 });
