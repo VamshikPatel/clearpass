@@ -152,6 +152,7 @@ body {
 }
 
 .brand-section {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -211,6 +212,7 @@ body {
 
 /* Monospace Slim Route Navigator */
 .route-navigator {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -256,9 +258,15 @@ body {
 
 /* Right Nav Actions */
 .nav-right-actions {
+  flex: 1;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
+}
+
+#nav-auth-actions:empty {
+  display: none;
 }
 
 .review-badge-btn {
@@ -1495,6 +1503,10 @@ body {
     height: auto;
     padding: 10px 16px;
     flex-wrap: wrap;
+  }
+  .brand-section,
+  .nav-right-actions {
+    flex: initial;
   }
   .route-navigator {
     order: 3;

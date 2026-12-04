@@ -611,12 +611,7 @@ class ClearPassUI {
       `;
       if (roleBadge) roleBadge.style.display = 'none';
       if (authActions) {
-        authActions.innerHTML = `
-          <button class="review-badge-btn" id="btn-review2-compliance" onclick="window.clearPassApp.openModal('modal-review2-compliance')">
-            <span style="color: var(--accent-volt);">●</span>
-            <span>REV-02 // 20 NOV 2026</span>
-          </button>
-        `;
+        authActions.innerHTML = '';
       }
     }
 
