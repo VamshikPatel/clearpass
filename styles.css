@@ -1565,13 +1565,185 @@ body {
   }
 }
 
+/* ==========================================================================
+   REVIEW-3: WEBRTC QR SCANNER, PKI PROOF & SLA NOTIFICATION ENGINE
+   ========================================================================== */
+
+.qr-scanner-panel {
+  border: 1px solid var(--accent-volt);
+  background: #070709;
+  padding: 16px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qr-scanner-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 320px;
+  background: #040406;
+  border: 1px solid var(--border-medium);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-scanner-viewport video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qr-reticle-box {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  pointer-events: none;
+}
+
+.qr-reticle-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: var(--accent-volt);
+  border-style: solid;
+}
+.qr-reticle-corner.tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.qr-reticle-corner.tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.qr-reticle-corner.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+.qr-reticle-corner.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+.qr-scan-laser {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  background: var(--accent-volt);
+  box-shadow: 0 0 12px var(--accent-volt);
+  animation: qrLaserSweep 2.1s ease-in-out infinite;
+}
+
+@keyframes qrLaserSweep {
+  0%, 100% { top: 10px; opacity: 0.5; }
+  50% { top: 168px; opacity: 1; }
+}
+
+.pki-proof-panel {
+  background: #0B0B0F;
+  border: 1px solid var(--border-medium);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pki-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border: 1px solid var(--state-approved);
+  color: var(--state-approved);
+  background: rgba(52, 211, 153, 0.08);
+}
+
+.pki-status-badge.invalid {
+  border-color: var(--state-rejected);
+  color: var(--state-rejected);
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.sla-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border: 1px solid var(--border-medium);
+}
+.sla-pill.ok {
+  border-color: rgba(52, 211, 153, 0.4);
+  color: var(--state-approved);
+  background: rgba(52, 211, 153, 0.08);
+}
+.sla-pill.warn {
+  border-color: rgba(251, 191, 36, 0.5);
+  color: var(--state-correction);
+  background: rgba(251, 191, 36, 0.1);
+}
+.sla-pill.breach {
+  border-color: var(--state-rejected);
+  color: var(--state-rejected);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.sla-monitor-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sla-monitor-table th {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-slate);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-medium);
+  background: #0B0B0E;
+}
+.sla-monitor-table td {
+  padding: 10px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-bone);
+}
+
+.notif-dispatch-row {
+  background: #0B0B0E;
+  border: 1px solid var(--border-subtle);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.notif-dispatch-row.unread {
+  border-left: 2px solid var(--accent-volt);
+}
+
+.sync-status-chip {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.07em;
+  color: var(--text-slate);
+  border: 1px solid var(--border-subtle);
+  padding: 4px 8px;
+  background: #0B0B0E;
+  white-space: nowrap;
+}
+.sync-status-chip.live {
+  color: var(--state-approved);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
 /* Print Rules */
 @media print {
   body {
     background: #FFF !important;
     color: #000 !important;
   }
-  .film-grain, .top-bar-institutional, .route-navigator, .btn-volt, .btn-stark, .review-badge-btn, .toast-shelf {
+  .film-grain, .top-bar-institutional, .route-navigator, .btn-volt, .btn-stark, .review-badge-btn, .toast-shelf, .no-print {
     display: none !important;
   }
   .artifact-sheet-a24 {

@@ -39,9 +39,25 @@ const stepSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  enteredAt: {
+    type: Date,
+    default: null
+  },
+  completedAt: {
+    type: Date,
+    default: null
+  },
   slaHours: {
     type: Number,
     default: 24
+  },
+  slaWarningSent: {
+    type: Boolean,
+    default: false
+  },
+  slaBreachEscalated: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -93,12 +109,32 @@ const clearanceRequestSchema = new mongoose.Schema({
     type: String,
     default: 'library'
   },
+  deskEnteredAt: {
+    type: Date,
+    default: Date.now
+  },
   elapsedWait: {
     type: String,
     default: 'JUST NOW'
   },
   steps: [stepSchema],
   certificateHash: {
+    type: String,
+    default: null
+  },
+  pkiSignature: {
+    type: String,
+    default: null
+  },
+  pkiAlgorithm: {
+    type: String,
+    default: 'ECDSA-P256-SHA256'
+  },
+  pkiKeyId: {
+    type: String,
+    default: 'VVCE-AIML-ROOT-2026-K1'
+  },
+  signedPayload: {
     type: String,
     default: null
   },
