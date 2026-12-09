@@ -180,6 +180,7 @@ class StateStore {
 
     this.subscribers = [];
     this.syncMode = 'local_cache';
+    this.pendingSyncOps = 0;
     this.serverPublicJwk = null;
     this.eventSource = null;
     this.syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('clearpass_sync') : null;
@@ -319,8 +320,9 @@ class StateStore {
 
       this.save(false);
 
-      // Subscribe to Server-Sent Events (SSE) for instant multi-device sync
-      if (typeof EventSource !== 'undefined') {
+      // Subscribe to Server-Sent Events (SSE) on persistent local servers
+      const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      if (isLocalHost && typeof EventSource !== 'undefined') {
         try {
           this.eventSource = new EventSource('/api/events');
           ['request_created', 'request_updated', 'sla_alert', 'sla_simulated'].forEach(evt => {
@@ -349,12 +351,25 @@ class StateStore {
   }
 
   async pullFromCloud() {
-    if (this.syncMode === 'local_cache') return;
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    if (this.syncMode === 'local_cache' || this.pendingSyncOps > 0) return;
+    if (this.syncMode === 'json_fallback' && !isLocalHost) {
+      // Re-check health in case Atlas recovered; never pull stale RAM fallback over local state on serverless
+      try {
+        const hRes = await fetch('/api/health');
+        if (hRes.ok) {
+          const h = await hRes.json();
+          if (h && h.mongoConnected) this.syncMode = h.database;
+          else return;
+        } else return;
+      } catch (e) { return; }
+    }
     try {
       const [reqRes, notifRes] = await Promise.all([
         fetch('/api/requests'),
         fetch('/api/notifications')
       ]);
+      if (this.pendingSyncOps > 0) return;
       let changed = false;
       if (reqRes.ok) {
         const serverReqs = await reqRes.json();
@@ -594,6 +609,7 @@ class StateStore {
         message: `Routed to Central Library (24H SLA).`
       });
     } else {
+      this.pendingSyncOps++;
       fetch('/api/requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -614,7 +630,9 @@ class StateStore {
           }
           this.save(false);
         }
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => {
+        this.pendingSyncOps = Math.max(0, this.pendingSyncOps - 1);
+      });
     }
 
     this.save();
@@ -737,6 +755,7 @@ class StateStore {
 
     if (this.syncMode !== 'local_cache') {
       const officerName = (this.state.currentUser && this.state.currentUser.name) || step.officerName;
+      this.pendingSyncOps++;
       fetch(`/api/requests/${encodeURIComponent(reqId)}/action`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -746,10 +765,16 @@ class StateStore {
           this.state.requests = this.state.requests.map(r => r.id === reqId ? res.request : r);
           if (Array.isArray(res.notifications) && res.notifications.length) {
             this.state.notifications = [...res.notifications, ...(this.state.notifications || [])].slice(0, 60);
+            const emailLog = res.notifications.find(n => n.channel === 'EMAIL_SIMULATED');
+            if (emailLog && window.clearPassApp) {
+              window.clearPassApp.showToast(`EMAIL ${emailLog.deliveryStatus}: ${emailLog.recipientEmail}`);
+            }
           }
           this.save(false);
         }
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => {
+        this.pendingSyncOps = Math.max(0, this.pendingSyncOps - 1);
+      });
     }
 
     this.save();
