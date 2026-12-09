@@ -760,7 +760,13 @@ class StateStore {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deskId, action, remarks, officerName })
-      }).then(r => r.ok ? r.json() : null).then(res => {
+      }).then(async r => {
+        if (!r.ok) {
+          const errText = await r.text().catch(() => r.status);
+          throw new Error(`HTTP ${r.status}: ${errText}`);
+        }
+        return r.json();
+      }).then(res => {
         if (res && res.request) {
           this.state.requests = this.state.requests.map(r => r.id === reqId ? res.request : r);
           if (Array.isArray(res.notifications) && res.notifications.length) {
@@ -772,7 +778,11 @@ class StateStore {
           }
           this.save(false);
         }
-      }).catch(() => {}).finally(() => {
+      }).catch(err => {
+        if (window.clearPassApp) {
+          window.clearPassApp.showToast(`CLOUD SYNC ERROR: ${err.message}`);
+        }
+      }).finally(() => {
         this.pendingSyncOps = Math.max(0, this.pendingSyncOps - 1);
       });
     }
