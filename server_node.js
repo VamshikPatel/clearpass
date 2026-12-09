@@ -15,7 +15,20 @@ const Student = require('./models/Student');
 const ClearanceRequest = require('./models/ClearanceRequest');
 const NotificationLog = require('./models/NotificationLog');
 const { signCertificate, verifyCertificate, getPublicKeyBundle } = require('./lib/pki_node');
-const { createTransitionNotifications, evaluateRequestSla, formatElapsedWait } = require('./lib/sla_engine');
+const { createTransitionNotifications, evaluateRequestSla, formatElapsedWait, verifySmtpConnection } = require('./lib/sla_engine');
+
+function formatIstTimestamp(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).formatToParts(date);
+  const get = (t) => (parts.find(p => p.type === t) || {}).value || '';
+  return `${get('month').toUpperCase()} ${get('day')} · ${get('hour').padStart(2, '0')}:${get('minute').padStart(2, '0')} IST`;
+}
 const { buildSeedRequests, buildSeedNotifications, seedDatabaseIfEmpty } = require('./seed_mongo');
 
 const app = express();
@@ -237,6 +250,12 @@ app.get('/api/crypto/public-key', (req, res) => {
   res.json(getPublicKeyBundle());
 });
 
+// SMTP diagnostic verification endpoint
+app.get('/api/email/verify', async (req, res) => {
+  const result = await verifySmtpConnection();
+  res.status(result.ok ? 200 : 500).json(result);
+});
+
 // GET all clearance requests (auto-evaluates SLA elapsed time)
 app.get('/api/requests', async (req, res) => {
   try {
@@ -328,7 +347,7 @@ app.post('/api/requests/:id/action', async (req, res) => {
     const { id } = req.params;
     const { deskId, action, remarks, officerName } = req.body || {};
     const now = new Date();
-    const timeStr = `${now.toLocaleString('en-US', { month: 'short' }).toUpperCase()} ${now.getDate()} · ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const timeStr = formatIstTimestamp(now);
 
     let reqDoc;
     if (isMongoReady()) {

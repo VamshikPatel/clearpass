@@ -1107,7 +1107,7 @@ class ClearPassUI {
         authActions.innerHTML = `
           ${alertBtnHTML}
           <button class="review-badge-btn" onclick="window.clearPassApp.store.logout()">
-            <span>SWITCH DESK / LOGOUT ➔</span>
+            <span>LOGOUT ➔</span>
           </button>
         `;
       }
