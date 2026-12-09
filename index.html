@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ClearPass — Digital Clearance Protocol with QR Verification | VVCE</title>
-  <link rel="stylesheet" href="styles.css?v=5.7" />
+  <link rel="stylesheet" href="styles.css?v=6.0" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -261,6 +261,41 @@
         </div>
       </div>
 
+      <!-- Real-Time SLA Watchdog & Escalation Engine -->
+      <div class="delay-viz-card" id="admin-sla-monitor-card">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+          <div>
+            <span class="mono-label" style="color: var(--accent-volt);">AUTOMATED SLA WATCHDOG (24H / 48H LIMITS)</span>
+            <h3 style="font-size: 16px; font-weight: 600; color: var(--text-bone); margin-top: 2px;">Active Desk SLA & Escalation Pipeline</h3>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn-stark" id="btn-run-sla-sweep" style="padding: 6px 12px; font-size: 10px;">
+              RUN SLA SWEEP
+            </button>
+            <button class="btn-volt" id="btn-test-sla-breach" style="padding: 6px 12px; font-size: 10px;">
+              SIMULATE +26H SLA BREACH ➔
+            </button>
+          </div>
+        </div>
+        <div id="admin-sla-monitor-body">
+          <!-- Rendered reactively by app.js -->
+        </div>
+      </div>
+
+      <!-- Automated Notification & Webhook Dispatch Log -->
+      <div class="delay-viz-card" id="admin-notification-feed-card">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+          <div>
+            <span class="mono-label">EMAIL & WEBHOOK DISPATCH TELEMETRY</span>
+            <h3 style="font-size: 16px; font-weight: 600; color: var(--text-bone); margin-top: 2px;">Automated State-Transition & Escalation Alerts</h3>
+          </div>
+          <span class="mono-label" id="admin-sync-engine-badge" style="color: var(--state-approved);">● ENGINE READY</span>
+        </div>
+        <div id="admin-notification-feed">
+          <!-- Rendered reactively by app.js -->
+        </div>
+      </div>
+
       <!-- UN Sustainable Development Goals Impact Strip -->
       <div class="sdg-impact-strip">
         <div class="sdg-card-a24">
@@ -408,11 +443,34 @@
     </div>
   </div>
 
+  <!-- MODAL: Automated Notification & Cloud Sync Feed -->
+  <div class="modal-backdrop-a24" id="modal-notifications">
+    <div class="modal-dialog-a24" style="max-width: 720px;">
+      <div class="modal-header-a24">
+        <div>
+          <span class="mono-label" style="color: var(--accent-volt);">AUTOMATED DISPATCH & CLOUD SYNC</span>
+          <h3 style="font-size: 18px; font-weight: 600; color: var(--text-bone);">Notifications, SLA Alerts & Webhook Ledger</h3>
+        </div>
+        <button class="btn-stark modal-close-trigger" style="padding: 4px 10px; font-size: 10px;">CLOSE [ESC]</button>
+      </div>
+      <div class="modal-body-a24" id="modal-notifications-body">
+        <!-- Rendered reactively by app.js -->
+      </div>
+      <div class="modal-footer-a24">
+        <button class="btn-stark" id="btn-mark-all-read">MARK ALL READ</button>
+        <button class="btn-volt modal-close-trigger">DONE</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Shelf Container -->
   <div class="toast-shelf" id="toast-shelf"></div>
 
   <!-- Scripts (Versioned to bust browser cache) -->
-  <script src="qrcode-generator.js?v=5.7"></script>
-  <script src="app.js?v=5.7"></script>
+  <script src="qrcode-generator.js?v=6.0"></script>
+  <script src="lib/jsQR.js?v=6.0"></script>
+  <script src="crypto-pki.js?v=6.0"></script>
+  <script src="qr-scanner-webrtc.js?v=6.0"></script>
+  <script src="app.js?v=6.0"></script>
 </body>
 </html>
