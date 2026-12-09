@@ -661,8 +661,8 @@ class StateStore {
             recipientEmail: studentEmail,
             recipientRole: 'student',
             deskId,
-            subject: `[ClearPass] ${req.id} approved at ${step.fullName} -> Routed to ${nextStep.fullName}`,
-            message: `${step.officerName} signed off. Now active at ${nextStep.fullName} (${nextStep.slaHours || 24}H SLA).`
+            subject: `[ClearPass] ${req.id}: ${step.fullName} Cleared (${req.steps.filter(s => s.status === 'completed').length}/5) — Pending: ${req.steps.filter(s => s.status === 'active' || s.status === 'pending').map(s => s.deskName).join(', ')}`,
+            message: `${step.officerName} cleared ${step.fullName}. Remaining pending: ${req.steps.filter(s => s.status === 'active' || s.status === 'pending').map(s => s.fullName).join(', ')}.`
           });
           this.pushLocalNotification({
             request: req,
@@ -693,8 +693,8 @@ class StateStore {
               recipientEmail: studentEmail,
               recipientRole: 'student',
               deskId: 'hod',
-              subject: `[ClearPass] Official PKI Clearance Pass Issued (${req.id})`,
-              message: `Signed with ECDSA-P256 key ${proof.pkiKeyId}. QR verification active.`
+              subject: `[ClearPass FINAL APPROVAL] ${req.id} All 5 Desks Cleared — Official PKI Pass Issued`,
+              message: `All 5 desks cleared (0 Pending). Signed with ECDSA-P256 key ${proof.pkiKeyId}. QR verification active.`
             });
             this.save();
           });
