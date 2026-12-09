@@ -52,6 +52,10 @@ function broadcastSync(event, payload = {}) {
 // Resilient storage state (MongoDB Atlas primary, local JSON fallback if offline)
 let dbMode = 'connecting';
 let fallbackStore = null;
+let lastMongoError = null;
+let lastMongoAttempt = 0;
+let connectInFlight = null;
+let seededThisProcess = false;
 
 function loadFallbackStore() {
   if (fallbackStore) return fallbackStore;
@@ -84,20 +88,51 @@ function isMongoReady() {
   return mongoose.connection.readyState === 1;
 }
 
-async function initDatabase() {
-  try {
-    await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+async function ensureDatabase() {
+  if (isMongoReady()) {
     dbMode = MONGODB_URI.includes('mongodb+srv') ? 'atlas_connected' : 'mongodb_connected';
-    await seedDatabaseIfEmpty();
-    console.log(`✓ MongoDB Connected (${dbMode}): ClearPass VVCE`);
-  } catch (err) {
-    dbMode = 'json_fallback';
-    loadFallbackStore();
-    console.warn(`! MongoDB unreachable (${err.message}). Using local JSON persistence fallback.`);
+    lastMongoError = null;
+    return true;
   }
+
+  // Throttle retries to once every 10s if Atlas recently failed
+  const nowMs = Date.now();
+  if (connectInFlight) return connectInFlight;
+  if (lastMongoAttempt && (nowMs - lastMongoAttempt) < 10000) {
+    loadFallbackStore();
+    return false;
+  }
+
+  lastMongoAttempt = nowMs;
+  connectInFlight = (async () => {
+    try {
+      await mongoose.connect(MONGODB_URI, {
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000
+      });
+      dbMode = MONGODB_URI.includes('mongodb+srv') ? 'atlas_connected' : 'mongodb_connected';
+      lastMongoError = null;
+      if (!seededThisProcess) {
+        await seedDatabaseIfEmpty();
+        seededThisProcess = true;
+      }
+      console.log(`✓ MongoDB Connected (${dbMode}): ClearPass VVCE`);
+      return true;
+    } catch (err) {
+      dbMode = 'json_fallback';
+      lastMongoError = err.message;
+      loadFallbackStore();
+      console.warn(`! MongoDB unreachable (${err.message}). Using local JSON persistence fallback.`);
+      return false;
+    } finally {
+      connectInFlight = null;
+    }
+  })();
+
+  return connectInFlight;
 }
 
-const dbReadyPromise = initDatabase();
+ensureDatabase();
 
 // Normalize DB documents for consistent frontend shape
 function serializeRequest(doc) {
@@ -113,7 +148,7 @@ function serializeRequest(doc) {
 
 // Background SLA Watchdog (evaluates 24h/48h limits every 60s when running as persistent server)
 async function runSlaSweep(now = new Date()) {
-  await dbReadyPromise;
+  await ensureDatabase();
   const generatedNotifications = [];
 
   if (isMongoReady()) {
@@ -157,7 +192,7 @@ if (require.main === module) {
 // ============================================================================
 
 app.get('/api/health', async (req, res) => {
-  await dbReadyPromise;
+  await ensureDatabase();
   const pki = getPublicKeyBundle();
   res.json({
     status: 'online',
@@ -165,6 +200,9 @@ app.get('/api/health', async (req, res) => {
     institution: 'Vidyavardhaka College of Engineering (VVCE), Mysuru',
     database: isMongoReady() ? dbMode : 'json_fallback',
     mongoConnected: isMongoReady(),
+    mongoUriConfigured: Boolean(process.env.MONGODB_URI),
+    mongoError: isMongoReady() ? null : lastMongoError,
+    smtpConfigured: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
     sseClients: sseClients.size,
     pki: {
       keyId: pki.keyId,
@@ -202,7 +240,7 @@ app.get('/api/crypto/public-key', (req, res) => {
 // GET all clearance requests (auto-evaluates SLA elapsed time)
 app.get('/api/requests', async (req, res) => {
   try {
-    await dbReadyPromise;
+    await ensureDatabase();
     await runSlaSweep();
     if (isMongoReady()) {
       const requests = await ClearanceRequest.find().sort({ createdAt: -1 });
@@ -218,7 +256,7 @@ app.get('/api/requests', async (req, res) => {
 // POST create new clearance request
 app.post('/api/requests', async (req, res) => {
   try {
-    await dbReadyPromise;
+    await ensureDatabase();
     const { usn, studentName, type, purpose, department, semester, requestId } = req.body || {};
     const now = new Date();
     const reqId = requestId || `CP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -286,7 +324,7 @@ app.post('/api/requests', async (req, res) => {
 // POST officer triage action: approve, correction, reject
 app.post('/api/requests/:id/action', async (req, res) => {
   try {
-    await dbReadyPromise;
+    await ensureDatabase();
     const { id } = req.params;
     const { deskId, action, remarks, officerName } = req.body || {};
     const now = new Date();
@@ -391,7 +429,7 @@ app.post('/api/requests/:id/action', async (req, res) => {
 // GET cryptographic verification (Protocol ID or SHA-256 Hash) with real ECDSA P-256 verification
 app.get('/api/verify/:identifier', async (req, res) => {
   try {
-    await dbReadyPromise;
+    await ensureDatabase();
     const lookup = String(req.params.identifier || '').trim();
     const upper = lookup.toUpperCase();
     const lower = lookup.toLowerCase();
@@ -440,7 +478,7 @@ app.get('/api/verify/:identifier', async (req, res) => {
 // POST tamper-test verification (verifies arbitrary modified payload against stored ECDSA signature)
 app.post('/api/verify/tamper-check', async (req, res) => {
   try {
-    await dbReadyPromise;
+    await ensureDatabase();
     const { identifier, payloadOverride } = req.body || {};
     const upper = String(identifier || '').trim().toUpperCase();
     let match = null;
@@ -463,7 +501,7 @@ app.post('/api/verify/tamper-check', async (req, res) => {
 // GET notification & webhook dispatch log
 app.get('/api/notifications', async (req, res) => {
   try {
-    await dbReadyPromise;
+    await ensureDatabase();
     if (isMongoReady()) {
       const logs = await NotificationLog.find().sort({ createdAt: -1 }).limit(60);
       return res.json(logs);
@@ -478,7 +516,7 @@ app.get('/api/notifications', async (req, res) => {
 // POST mark notifications read
 app.post('/api/notifications/mark-read', async (req, res) => {
   try {
-    await dbReadyPromise;
+    await ensureDatabase();
     if (isMongoReady()) {
       await NotificationLog.updateMany({ read: false }, { $set: { read: true } });
     } else {
@@ -505,7 +543,7 @@ app.post('/api/sla/evaluate', async (req, res) => {
 // POST simulate elapsed hours on an active request (for Review-3 SLA escalation demonstration)
 app.post('/api/sla/simulate', async (req, res) => {
   try {
-    await dbReadyPromise;
+    await ensureDatabase();
     const { requestId, hoursElapsed = 26 } = req.body || {};
     const now = new Date();
     const backdated = new Date(now.getTime() - Number(hoursElapsed) * 60 * 60 * 1000);
