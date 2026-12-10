@@ -345,7 +345,10 @@ app.post('/api/requests/:id/action', async (req, res) => {
   try {
     await ensureDatabase();
     const { id } = req.params;
-    const { deskId, action, remarks, officerName } = req.body || {};
+    const { deskId, actorDeskId, action, remarks, officerName } = req.body || {};
+    if (actorDeskId && actorDeskId !== deskId) {
+      return res.status(403).json({ error: `RBAC Violation: ${actorDeskId.toUpperCase()} officer cannot sign ${deskId.toUpperCase()} step.` });
+    }
     const now = new Date();
     const timeStr = formatIstTimestamp(now);
 
