@@ -527,6 +527,14 @@ class StateStore {
   }
 
   setOfficerDeskFilter(deskId) {
+    if (this.state.currentRole === 'officer' && this.state.currentUser && this.state.currentUser.deskId) {
+      if (deskId !== this.state.currentUser.deskId) {
+        if (window.clearPassApp) {
+          window.clearPassApp.showToast(`RBAC LOCKED: ${this.state.currentUser.deskName} cannot access ${deskId.toUpperCase()} queue.`);
+        }
+        return;
+      }
+    }
     this.state.currentOfficerDesk = deskId;
     this.save();
   }
@@ -639,8 +647,15 @@ class StateStore {
     return newRequest;
   }
 
-  // Officer Triage Action (Cloud Sync + Automated Notifications + ECDSA PKI Signing)
+  // Officer Triage Action (Strict Desk RBAC + Cloud Sync + Automated Notifications + ECDSA PKI Signing)
   processDeskAction(reqId, deskId, action, remarks) {
+    if (this.state.currentRole !== 'officer' || !this.state.currentUser || this.state.currentUser.deskId !== deskId) {
+      if (window.clearPassApp) {
+        window.clearPassApp.showToast(`RBAC DENIED: Only the ${deskId.toUpperCase()} officer can sign this step.`);
+      }
+      return false;
+    }
+
     const req = this.state.requests.find(r => r.id === reqId);
     if (!req) return false;
 
@@ -755,11 +770,12 @@ class StateStore {
 
     if (this.syncMode !== 'local_cache') {
       const officerName = (this.state.currentUser && this.state.currentUser.name) || step.officerName;
+      const actorDeskId = this.state.currentUser && this.state.currentUser.deskId;
       this.pendingSyncOps++;
       fetch(`/api/requests/${encodeURIComponent(reqId)}/action`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deskId, action, remarks, officerName })
+        body: JSON.stringify({ deskId, actorDeskId, action, remarks, officerName })
       }).then(async r => {
         if (!r.ok) {
           const errText = await r.text().catch(() => r.status);
@@ -1506,8 +1522,9 @@ class ClearPassUI {
     const headerTitle = document.getElementById('officer-desk-header-title');
     if (!container) return;
 
-    const activeFilter = store.state.currentOfficerDesk;
     const currentOfficer = store.state.currentUser;
+    const assignedDesk = (currentOfficer && currentOfficer.deskId) ? currentOfficer.deskId : store.state.currentOfficerDesk;
+    const activeFilter = assignedDesk;
 
     if (headerTitle && currentOfficer) {
       headerTitle.textContent = `${currentOfficer.deskName || 'Faculty'} Clearance Queue`;
@@ -1536,6 +1553,7 @@ class ClearPassUI {
       const step = req.steps.find(s => s.deskId === (activeFilter === 'all' ? (req.activeDesk || 'library') : activeFilter)) || req.steps[0];
       const isExpanded = this.expandedLedgerRowId === req.id;
       const isActionable = step.status === 'active';
+      const canTriage = isActionable && currentOfficer && step.deskId === currentOfficer.deskId;
 
       const deskPreset = OFFICER_DESKS.find(d => d.id === step.deskId);
       const defaultRemark = deskPreset ? deskPreset.defaultRemark : 'Clearance verified. Zero outstanding liabilities.';
@@ -1591,7 +1609,7 @@ class ClearPassUI {
                   </div>
                 </div>
 
-                ${isActionable ? `
+                ${canTriage ? `
                   <div class="drawer-remark-row">
                     <input 
                       type="text" 
@@ -1651,7 +1669,14 @@ class ClearPassUI {
     const filterContainer = document.getElementById('desk-filter-group');
     if (filterContainer) {
       filterContainer.querySelectorAll('.desk-filter-pill').forEach(pill => {
-        pill.classList.toggle('active', pill.dataset.desk === activeFilter);
+        const isOwnDesk = pill.dataset.desk === activeFilter;
+        pill.classList.toggle('active', isOwnDesk);
+        if (currentOfficer && currentOfficer.deskId) {
+          pill.disabled = !isOwnDesk;
+          pill.style.opacity = isOwnDesk ? '1' : '0.32';
+          pill.style.cursor = isOwnDesk ? 'pointer' : 'not-allowed';
+          pill.title = isOwnDesk ? 'Assigned Desk Queue' : 'RBAC Locked: Restricted to assigned desk';
+        }
         pill.onclick = () => {
           store.setOfficerDeskFilter(pill.dataset.desk);
         };
