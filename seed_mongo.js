@@ -22,9 +22,9 @@ const DEFAULT_STUDENTS = [
     isHostelite: false
   },
   {
-    usn: '4VV24CI34',
+    usn: '4VV24CI134',
     name: 'Rajesh BR',
-    email: 'rajesh.24ci34@vvce.ac.in',
+    email: 'rajesh.24ci134@vvce.ac.in',
     department: 'CSE (AIML)',
     semester: '05',
     section: 'A',
@@ -75,7 +75,7 @@ function buildSeedRequests() {
 
   const req2Base = {
     requestId: 'CP-2026-0719',
-    usn: '4VV24CI34',
+    usn: '4VV24CI134',
     studentName: 'Rajesh BR',
     department: 'CSE (AIML)',
     semester: '05',
@@ -148,11 +148,11 @@ function buildSeedNotifications() {
     {
       notificationId: 'NTF-SEED-002',
       requestId: 'CP-2026-0719',
-      usn: '4VV24CI34',
+      usn: '4VV24CI134',
       studentName: 'Rajesh BR',
       eventType: 'CERTIFICATE_ISSUED',
       channel: 'EMAIL_SIMULATED',
-      recipientEmail: 'rajesh.24ci34@vvce.ac.in',
+      recipientEmail: 'rajesh.24ci134@vvce.ac.in',
       recipientRole: 'student',
       deskId: 'hod',
       subject: '[ClearPass] Official PKI Clearance Pass Issued (CP-2026-0719)',
