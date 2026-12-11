@@ -7,7 +7,7 @@
 // Official Institutional Student Registry
 const STUDENTS = [
   { usn: '4VV24CI175', name: 'Vamshik Patela ES', dept: 'CSE (AIML)', sem: '05', sec: 'C', email: 'vamshik.24ci175@vvce.ac.in', pin: 'vvce@2026' },
-  { usn: '4VV24CI34', name: 'Rajesh BR', dept: 'CSE (AIML)', sem: '05', sec: 'A', email: 'rajesh.24ci34@vvce.ac.in', pin: 'vvce@2026' },
+  { usn: '4VV24CI134', name: 'Rajesh BR', dept: 'CSE (AIML)', sem: '05', sec: 'A', email: 'rajesh.24ci134@vvce.ac.in', pin: 'vvce@2026' },
   { usn: '4VV24CI132', name: 'RP Jeetender Singh', dept: 'CSE (AIML)', sem: '05', sec: 'B', email: 'jeetender.24ci132@vvce.ac.in', pin: 'vvce@2026' }
 ];
 
@@ -48,7 +48,7 @@ const SEED_REQUESTS = [
   // 2. Rajesh BR - Completed & Approved Bonafide Certificate
   {
     id: 'CP-2026-0719',
-    usn: '4VV24CI34',
+    usn: '4VV24CI134',
     studentName: 'Rajesh BR',
     dept: 'CSE (AIML)',
     sem: '05',
@@ -121,11 +121,11 @@ const SEED_NOTIFICATIONS = [
   {
     notificationId: 'NTF-SEED-002',
     requestId: 'CP-2026-0719',
-    usn: '4VV24CI34',
+    usn: '4VV24CI134',
     studentName: 'Rajesh BR',
     eventType: 'CERTIFICATE_ISSUED',
     channel: 'EMAIL_SIMULATED',
-    recipientEmail: 'rajesh.24ci34@vvce.ac.in',
+    recipientEmail: 'rajesh.24ci134@vvce.ac.in',
     recipientRole: 'student',
     deskId: 'hod',
     subject: '[ClearPass] Official PKI Clearance Pass Issued (CP-2026-0719)',

@@ -70,7 +70,7 @@ git push origin main
 
 ### Student Credentials:
 - **Vamshik Patela ES:** `4VV24CI175` | PIN: `vvce@2026` *(Active at Accounts Desk · 2H 14M)*
-- **Rajesh BR:** `4VV24CI34` | PIN: `vvce@2026` *(Approved Bonafide Certificate)*
+- **Rajesh BR:** `4VV24CI134` | PIN: `vvce@2026` *(Approved Bonafide Certificate)*
 - **RP Jeetender Singh:** `4VV24CI132` | PIN: `vvce@2026` *(Approved Lab Clearance)*
 
 ### Department Desks (Officer Portal):

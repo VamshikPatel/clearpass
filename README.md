@@ -9,7 +9,7 @@
 - **Project Guide:** Prof. Harshith V (Assistant Professor)
 - **Team Members:**
   - Vamshik Patela ES (`4VV24CI175`)
-  - Rajesh BR (`4VV24CI34`)
+  - Rajesh BR (`4VV24CI134`)
   - RP Jeetender Singh (`4VV24CI132`)
 
 ---

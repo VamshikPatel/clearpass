@@ -93,7 +93,7 @@ def init_db():
         INSERT INTO students (usn, name, email, department, semester, section, phone) VALUES (?, ?, ?, ?, ?, ?, ?)
         """, [
             ("4VV24CI175", "Vamshik Patela ES", "vamshik.24ci175@vvce.ac.in", "CSE (AIML)", 5, "C", "+91 98450 11234"),
-            ("4VV24CI34", "Rajesh BR", "rajesh.24ci34@vvce.ac.in", "CSE (AIML)", 5, "A", "+91 97412 88765"),
+            ("4VV24CI134", "Rajesh BR", "rajesh.24ci134@vvce.ac.in", "CSE (AIML)", 5, "A", "+91 97412 88765"),
             ("4VV24CI132", "RP Jeetender Singh", "jeetender.24ci132@vvce.ac.in", "CSE (AIML)", 5, "B", "+91 94481 44521"),
             ("4VV23CS089", "Ananya Sharma", "ananya.23cs089@vvce.ac.in", "CSE", 7, "A", "+91 99801 23456"),
             ("4VV22IS045", "Kiran Kumar M", "kiran.22is045@vvce.ac.in", "ISE", 8, "B", "+91 98860 67890")
@@ -122,11 +122,11 @@ def init_db():
         
         # Seed an already approved request for Rajesh BR with generated verification hash
         req_id_done = "CP-2026-0719"
-        hash_digest = hashlib.sha256(f"{req_id_done}:4VV24CI34:VVCE-AUTHENTIC-2026".encode()).hexdigest()
+        hash_digest = hashlib.sha256(f"{req_id_done}:4VV24CI134:VVCE-AUTHENTIC-2026".encode()).hexdigest()
         cursor.execute("""
         INSERT INTO requests (id, usn, student_name, department, type, purpose, status, created_at, updated_at, certificate_hash, qr_verification_url)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (req_id_done, "4VV24CI34", "Rajesh BR", "CSE (AIML)", "Bonafide Certificate", "Passport Application & AICTE Summer Internship", "approved", "2026-11-18 10:15:00", "2026-11-19 16:40:00", hash_digest, f"/verify/{hash_digest}"))
+        """, (req_id_done, "4VV24CI134", "Rajesh BR", "CSE (AIML)", "Bonafide Certificate", "Passport Application & AICTE Summer Internship", "approved", "2026-11-18 10:15:00", "2026-11-19 16:40:00", hash_digest, f"/verify/{hash_digest}"))
         
         steps_done = [
             (req_id_done, 1, "library", "Central Library", "Dr H Nayana", "approved", "Cleared. Zero dues.", 0.0, "2026-11-18 11:20:00"),

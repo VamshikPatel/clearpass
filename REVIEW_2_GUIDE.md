@@ -11,7 +11,7 @@
 - **Guide:** Prof. Harshith V, Assistant Professor, Dept. of CSE (AI & ML)
 - **Team Members:**
   1. **Vamshik Patela ES** (4VV24CI175) — *Backend Architecture, Approval Workflow State Machine, Database Design*
-  2. **Rajesh BR** (4VV24CI34) — *Frontend UX/UI, Motion Design System, Responsive Mobile Engineering*
+  2. **Rajesh BR** (4VV24CI134) — *Frontend UX/UI, Motion Design System, Responsive Mobile Engineering*
   3. **RP Jeetender Singh** (4VV24CI132) — *QR Verification Engine, Cryptographic Security & PDF Certificate Layout*
 
 ---
@@ -44,7 +44,7 @@
   - *I implemented the REST API endpoints for triage actions (`approved`, `rejected`, `needs_correction`) with mandatory remark logging and audit trails.*
   - *I also engineered the SLA escalation logic that flags bottlenecks if a desk delays beyond 24 hours."*
 
-### 2. Rajesh BR (USN: 4VV24CI34)
+### 2. Rajesh BR (USN: 4VV24CI134)
 - **Role:** Frontend Architecture & Motion.dev × A24 Design System
 - **What to say in Viva:**
   - *"I engineered the frontend interface by fusing the kinetic precision of Motion.dev with the architectural editorial minimalism of A24.*
@@ -103,7 +103,7 @@
   - **PIN:** `vvce@2026`
   - *Status:* In-progress clearance request currently waiting at Accounts & Fee Section (Desk 03).
 - **Rajesh BR:**
-  - **USN:** `4VV24CI34`
+  - **USN:** `4VV24CI134`
   - **PIN:** `vvce@2026`
   - *Status:* Approved Bonafide Certificate with full 5-desk signatures and scannable QR code.
 - **RP Jeetender Singh:**
