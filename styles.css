@@ -35,7 +35,6 @@
   --state-rejected: #F87171;     /* Coral Red */
 
   /* Typography Font Stacks */
-  --font-display: 'Outfit', 'Inter', sans-serif;
   --font-serif: 'Instrument Serif', 'Newsreader', Garamond, Georgia, serif;
   --font-sans: 'Inter', 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
@@ -513,22 +512,18 @@ body {
 }
 
 .editorial-headline {
-  font-family: var(--font-display);
-  font-size: clamp(36px, 3.4vw, 46px);
+  font-family: var(--font-serif);
+  font-size: clamp(38px, 3.6vw, 48px);
   font-weight: 400;
-  line-height: 1.14;
-  letter-spacing: -0.025em;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   color: var(--text-bone);
-  margin-top: 8px;
+  margin-top: 6px;
 }
-.editorial-headline em,
-.editorial-headline .headline-accent {
-  font-style: normal;
-  font-family: var(--font-display);
-  font-weight: 400;
+.editorial-headline em {
+  font-style: italic;
   color: var(--accent-volt);
-  border-bottom: 1.5px solid rgba(232, 255, 71, 0.42);
-  padding-bottom: 2px;
+  font-family: var(--font-serif);
 }
 
 .editorial-description {
