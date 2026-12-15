@@ -118,18 +118,34 @@ body {
   letter-spacing: 0.06em;
 }
 
+/* Atmospheric Rio Halftone Backdrop (SocietyAI-inspired layered depth) */
+.bg-rio-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(180deg, rgba(7, 7, 8, 0.72) 0%, rgba(7, 7, 8, 0.35) 45%, rgba(7, 7, 8, 0.88) 100%),
+    radial-gradient(ellipse 85% 75% at 50% 48%, transparent 20%, rgba(7, 7, 8, 0.92) 85%),
+    url('assets/rio-halftone.png');
+  background-size: cover;
+  background-position: center 42%;
+  opacity: 0.24;
+  filter: contrast(1.18) brightness(0.62) saturate(0.75);
+}
+
 /* Hairline Grid Overlay */
 .bg-grid-overlay {
   position: fixed;
   inset: 0;
-  background-size: 40px 40px;
+  background-size: 44px 44px;
   background-image: 
-    linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   pointer-events: none;
   z-index: 0;
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 48%, black 30%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 48%, black 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 78% at 50% 48%, black 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 88% 78% at 50% 48%, black 35%, transparent 100%);
 }
 
 /* ==========================================================================
@@ -491,9 +507,11 @@ body {
   min-height: 460px;
   display: grid;
   grid-template-columns: 1.08fr 0.92fr;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-card);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(14, 14, 17, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
 }
 
 .landing-editorial-pane {
@@ -513,17 +531,18 @@ body {
 
 .editorial-headline {
   font-family: var(--font-serif);
-  font-size: clamp(38px, 3.6vw, 48px);
+  font-size: clamp(40px, 3.8vw, 50px);
   font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
   color: var(--text-bone);
   margin-top: 6px;
 }
 .editorial-headline em {
   font-style: italic;
-  color: var(--accent-volt);
+  color: var(--text-bone);
   font-family: var(--font-serif);
+  opacity: 0.96;
 }
 
 .editorial-description {
@@ -569,7 +588,7 @@ body {
   flex-direction: column;
   justify-content: center;
   gap: 20px;
-  background: #0B0B0E;
+  background: rgba(11, 11, 14, 0.84);
 }
 
 .login-pane-title {
