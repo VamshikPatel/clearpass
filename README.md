@@ -46,4 +46,4 @@ Run:
 python server.py
 ```
 Or double-click `run_clearpass.bat`.  
-Access at: `http://localhost:5000`
+Access at: `https://clearpass-vvce.vercel.app`
