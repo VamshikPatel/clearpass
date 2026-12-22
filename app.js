@@ -4,93 +4,20 @@
  * Vidyavardhaka College of Engineering (VVCE), Mysuru
  */
 
-// Official Institutional Student Registry
+// Official Institutional Directory (public display metadata only; credentials live exclusively server-side)
 const STUDENTS = [
-  { usn: '4VV24CI175', name: 'Vamshik Patela ES', dept: 'CSE (AIML)', sem: '05', sec: 'C', email: 'vamshik.24ci175@vvce.ac.in', pin: 'vvce@2026' },
-  { usn: '4VV24CI134', name: 'Rajesh BR', dept: 'CSE (AIML)', sem: '05', sec: 'A', email: 'rajesh.24ci134@vvce.ac.in', pin: 'vvce@2026' },
-  { usn: '4VV24CI132', name: 'RP Jeetender Singh', dept: 'CSE (AIML)', sem: '05', sec: 'B', email: 'jeetender.24ci132@vvce.ac.in', pin: 'vvce@2026' }
+  { usn: '4VV24CI175', name: 'Vamshik Patela ES', dept: 'CSE (AIML)', sem: '05', sec: 'C' },
+  { usn: '4VV24CI134', name: 'Rajesh BR', dept: 'CSE (AIML)', sem: '05', sec: 'A' },
+  { usn: '4VV24CI132', name: 'RP Jeetender Singh', dept: 'CSE (AIML)', sem: '05', sec: 'B' }
 ];
 
-// Official Clearance Desks & Signatories (Monospace Architectural Tags, Zero Emojis)
+// Official Clearance Desks & Signatories (public metadata only; PINs verified strictly server-side)
 const OFFICER_DESKS = [
-  { id: 'library', name: 'Central Library', officerName: 'Dr H Nayana', roleTitle: 'Chief Librarian', tag: '[DESK 01 // LIB]', pin: 'vvce#lib', defaultRemark: 'All borrowed textbooks returned intact. Zero library fine.' },
-  { id: 'hostel', name: 'Campus Hostel Office', officerName: 'Girish P', roleTitle: 'Hostel Warden', tag: '[DESK 02 // HOSTEL]', pin: 'vvce#hostel', defaultRemark: 'Room inventory cleared. Caution deposit verified.' },
-  { id: 'accounts', name: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', roleTitle: 'Fee Section Officer', tag: '[DESK 03 // ACC]', pin: 'vvce#acc', defaultRemark: 'Tuition fee cleared in full for Odd Sem 2026-27.' },
-  { id: 'lab', name: 'AIML Department Labs', officerName: 'Prof Rashmi K', roleTitle: 'Lab In-Charge', tag: '[DESK 04 // LAB]', pin: 'vvce#lab', defaultRemark: 'AI Lab record signed. GPU kit returned.' },
-  { id: 'hod', name: 'HOD Office (AIML)', officerName: 'Dr Aditya CR', roleTitle: 'Professor & HOD', tag: '[DESK 05 // HOD]', pin: 'vvce#hod', defaultRemark: 'Academic clearance sanctioned for academic year 2026-27.' }
-];
-
-// Pre-seeded Individual Student Requests (Distinct, User-Isolated)
-const SEED_REQUESTS = [
-  // 1. Vamshik Patela ES - In Progress at Accounts Desk (Ready for live demo sign-off)
-  {
-    id: 'CP-2026-0842',
-    usn: '4VV24CI175',
-    studentName: 'Vamshik Patela ES',
-    dept: 'CSE (AIML)',
-    sem: '05',
-    type: 'Semester No-Dues Clearance',
-    purpose: 'End-Term Examination Hall Ticket Eligibility & Lab Clearance',
-    status: 'in_progress',
-    createdAt: '2026-11-20 09:15:00',
-    updatedAt: '2026-11-20 10:20:00',
-    certificateHash: null,
-    activeDesk: 'accounts',
-    elapsedWait: '2H 14M',
-    steps: [
-      { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana (Chief Librarian)', status: 'completed', remarks: 'All 3 technical textbooks returned intact. Zero library fine.', timestamp: 'NOV 20 · 09:45', slaHours: 24 },
-      { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P (Hostel Warden)', status: 'completed', remarks: 'Day scholar exempted / room inventory cleared.', timestamp: 'NOV 20 · 10:12', slaHours: 48 },
-      { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', status: 'active', remarks: 'Tuition fee ledger verification in progress.', timestamp: null, slaHours: 24 },
-      { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K (Lab In-charge)', status: 'pending', remarks: null, timestamp: null, slaHours: 24 },
-      { order: 5, deskId: 'hod', deskName: 'HOD', fullName: 'HOD - Dept. of CSE (AIML)', officerName: 'Dr Aditya CR (Prof & HOD)', status: 'pending', remarks: null, timestamp: null, slaHours: 24 }
-    ]
-  },
-  // 2. Rajesh BR - Completed & Approved Bonafide Certificate
-  {
-    id: 'CP-2026-0719',
-    usn: '4VV24CI134',
-    studentName: 'Rajesh BR',
-    dept: 'CSE (AIML)',
-    sem: '05',
-    type: 'Bonafide Certificate',
-    purpose: 'Passport Application & AICTE Sponsored Summer Internship Verification',
-    status: 'approved',
-    createdAt: '2026-11-18 10:15:00',
-    updatedAt: '2026-11-19 16:40:00',
-    certificateHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    activeDesk: null,
-    elapsedWait: 'COMPLETED IN 4.2H',
-    steps: [
-      { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana', status: 'completed', remarks: 'Cleared. Zero dues.', timestamp: 'NOV 18 · 11:20', slaHours: 24 },
-      { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P', status: 'completed', remarks: 'Day scholar - exempted.', timestamp: 'NOV 18 · 14:05', slaHours: 48 },
-      { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer', status: 'completed', remarks: 'Tuition fee cleared in full for Odd Sem 2026-27.', timestamp: 'NOV 19 · 09:30', slaHours: 24 },
-      { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K', status: 'completed', remarks: 'AI Lab record verified.', timestamp: 'NOV 19 · 14:10', slaHours: 24 },
-      { order: 5, deskId: 'hod', deskName: 'HOD', fullName: 'HOD - Dept. of CSE (AIML)', officerName: 'Dr Aditya CR', status: 'completed', remarks: 'Bonafide sanctioned for academic year 2026-27.', timestamp: 'NOV 19 · 16:40', slaHours: 24 }
-    ]
-  },
-  // 3. RP Jeetender Singh - Completed & Approved Laboratory Clearance
-  {
-    id: 'CP-2026-0690',
-    usn: '4VV24CI132',
-    studentName: 'RP Jeetender Singh',
-    dept: 'CSE (AIML)',
-    sem: '05',
-    type: 'Laboratory Course Clearance',
-    purpose: 'Deep Learning & Computer Vision GPU Lab Course Sign-off',
-    status: 'approved',
-    createdAt: '2026-11-15 14:00:00',
-    updatedAt: '2026-11-16 11:30:00',
-    certificateHash: '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4',
-    activeDesk: null,
-    elapsedWait: 'COMPLETED IN 3.8H',
-    steps: [
-      { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana', status: 'completed', remarks: 'Cleared.', timestamp: 'NOV 15 · 14:30', slaHours: 24 },
-      { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P', status: 'completed', remarks: 'Hostel clearance recorded.', timestamp: 'NOV 15 · 15:45', slaHours: 48 },
-      { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer', status: 'completed', remarks: 'Lab fees accounted.', timestamp: 'NOV 16 · 09:20', slaHours: 24 },
-      { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K', status: 'completed', remarks: 'Mini-project benchmarks verified. GPU kits returned.', timestamp: 'NOV 16 · 10:45', slaHours: 24 },
-      { order: 5, deskId: 'hod', deskName: 'HOD', fullName: 'HOD - Dept. of CSE (AIML)', officerName: 'Dr Aditya CR', status: 'completed', remarks: 'Approved.', timestamp: 'NOV 16 · 11:30', slaHours: 24 }
-    ]
-  }
+  { id: 'library', name: 'Central Library', officerName: 'Dr H Nayana', roleTitle: 'Chief Librarian', tag: '[DESK 01 // LIB]', defaultRemark: 'All borrowed textbooks returned intact. Zero library fine.' },
+  { id: 'hostel', name: 'Campus Hostel Office', officerName: 'Girish P', roleTitle: 'Hostel Warden', tag: '[DESK 02 // HOSTEL]', defaultRemark: 'Room inventory cleared. Caution deposit verified.' },
+  { id: 'accounts', name: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', roleTitle: 'Fee Section Officer', tag: '[DESK 03 // ACC]', defaultRemark: 'Tuition fee cleared in full for Odd Sem 2026-27.' },
+  { id: 'lab', name: 'AIML Department Labs', officerName: 'Prof Rashmi K', roleTitle: 'Lab In-Charge', tag: '[DESK 04 // LAB]', defaultRemark: 'AI Lab record signed. GPU kit returned.' },
+  { id: 'hod', name: 'HOD Office (AIML)', officerName: 'Dr Aditya CR', roleTitle: 'Professor & HOD', tag: '[DESK 05 // HOD]', defaultRemark: 'Academic clearance sanctioned for academic year 2026-27.' }
 ];
 
 const DESK_EMAILS = {
@@ -100,41 +27,6 @@ const DESK_EMAILS = {
   lab: 'aiml.labs@vvce.ac.in',
   hod: 'hod.aiml@vvce.ac.in'
 };
-
-const SEED_NOTIFICATIONS = [
-  {
-    notificationId: 'NTF-SEED-001',
-    requestId: 'CP-2026-0842',
-    usn: '4VV24CI175',
-    studentName: 'Vamshik Patela ES',
-    eventType: 'DESK_APPROVED',
-    channel: 'EMAIL_SIMULATED',
-    recipientEmail: 'vamshik.24ci175@vvce.ac.in',
-    recipientRole: 'student',
-    deskId: 'hostel',
-    subject: '[ClearPass] CP-2026-0842 cleared Campus Hostel Office -> Routed to Accounts',
-    message: 'Desk 02 (Girish P) approved your clearance. Active at Accounts & Fee Section (24H SLA).',
-    deliveryStatus: 'SIMULATED',
-    read: false,
-    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
-  },
-  {
-    notificationId: 'NTF-SEED-002',
-    requestId: 'CP-2026-0719',
-    usn: '4VV24CI134',
-    studentName: 'Rajesh BR',
-    eventType: 'CERTIFICATE_ISSUED',
-    channel: 'EMAIL_SIMULATED',
-    recipientEmail: 'rajesh.24ci134@vvce.ac.in',
-    recipientRole: 'student',
-    deskId: 'hod',
-    subject: '[ClearPass] Official PKI Clearance Pass Issued (CP-2026-0719)',
-    message: 'All 5 desks approved. Signed with ECDSA-P256 key VVCE-AIML-ROOT-2026-K1.',
-    deliveryStatus: 'SIMULATED',
-    read: true,
-    createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-  }
-];
 
 function computeElapsedInfo(req) {
   if (!req || req.status !== 'in_progress' || !req.activeDesk) {
@@ -160,15 +52,15 @@ function computeElapsedInfo(req) {
 // Reactive State Store with LocalStorage + MongoDB Atlas Cloud Sync
 class StateStore {
   constructor() {
-    ['clearpass_state', 'clearpass_v1_state', 'clearpass_v2_state', 'clearpass_v3_state', 'clearpass_v4_state', 'clearpass_v5_state'].forEach(k => {
+    ['clearpass_state', 'clearpass_v1_state', 'clearpass_v2_state', 'clearpass_v3_state', 'clearpass_v4_state', 'clearpass_v5_state', 'clearpass_v6_state'].forEach(k => {
       try { localStorage.removeItem(k); } catch (e) {}
     });
 
-    const saved = localStorage.getItem('clearpass_v6_state');
+    const saved = localStorage.getItem('clearpass_v7_state');
     if (saved) {
       try {
         this.state = JSON.parse(saved);
-        if (!Array.isArray(this.state.notifications)) this.state.notifications = JSON.parse(JSON.stringify(SEED_NOTIFICATIONS));
+        if (!Array.isArray(this.state.notifications)) this.state.notifications = [];
         this.syncSignatoriesWithRegistry();
       } catch (e) {
         this.state = this.getInitialState();
@@ -186,17 +78,16 @@ class StateStore {
     this.syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('clearpass_sync') : null;
     if (this.syncChannel) {
       this.syncChannel.onmessage = (ev) => {
-        if (ev.data && ev.data.requests) {
+        if (ev.data && ev.data.requests && this.state.currentRole !== 'guest') {
           this.state.requests = ev.data.requests;
           if (ev.data.notifications) this.state.notifications = ev.data.notifications;
           this.syncSignatoriesWithRegistry();
-          localStorage.setItem('clearpass_v6_state', JSON.stringify(this.state));
+          localStorage.setItem('clearpass_v7_state', JSON.stringify(this.state));
           this.notify();
         }
       };
     }
 
-    this.hydrateOfflineSeedPki();
     this.initCloudSync();
   }
 
@@ -235,15 +126,6 @@ class StateStore {
   }
 
   getInitialState() {
-    const reqs = JSON.parse(JSON.stringify(SEED_REQUESTS));
-    const twoHoursAgo = new Date(Date.now() - (2 * 60 + 14) * 60 * 1000).toISOString();
-    reqs.forEach(r => {
-      if (r.status === 'in_progress') {
-        r.deskEnteredAt = twoHoursAgo;
-        const activeStep = r.steps.find(s => s.status === 'active');
-        if (activeStep) activeStep.enteredAt = twoHoursAgo;
-      }
-    });
     return {
       currentView: 'login',
       currentRole: 'guest',
@@ -251,14 +133,14 @@ class StateStore {
       loginTab: 'student',
       currentOfficerDesk: 'accounts',
       lookupHash: null,
-      requests: reqs,
-      notifications: JSON.parse(JSON.stringify(SEED_NOTIFICATIONS))
+      requests: [],
+      notifications: []
     };
   }
 
   save(broadcast = true) {
     this.syncSignatoriesWithRegistry();
-    localStorage.setItem('clearpass_v6_state', JSON.stringify(this.state));
+    localStorage.setItem('clearpass_v7_state', JSON.stringify(this.state));
     if (broadcast && this.syncChannel) {
       try {
         this.syncChannel.postMessage({
@@ -286,43 +168,54 @@ class StateStore {
   async initCloudSync() {
     if (typeof window === 'undefined' || window.location.protocol === 'file:') return;
     try {
-      const healthRes = await fetch('/api/health');
+      const [healthRes, sessionRes] = await Promise.all([
+        fetch('/api/health'),
+        fetch('/api/auth/session', { credentials: 'same-origin' }).catch(() => null)
+      ]);
       if (!healthRes.ok) return;
       const health = await healthRes.json();
       if (!health || health.status !== 'online') return;
 
       this.syncMode = health.database || 'server_connected';
 
-      const [keyRes, reqRes, notifRes] = await Promise.all([
-        fetch('/api/crypto/public-key').catch(() => null),
-        fetch('/api/requests').catch(() => null),
-        fetch('/api/notifications').catch(() => null)
-      ]);
+      // Enforce authoritative server session state (prevents localStorage role spoofing)
+      if (sessionRes && sessionRes.ok) {
+        const sess = await sessionRes.json();
+        if (sess && sess.authenticated && sess.user) {
+          this.state.currentRole = sess.role;
+          this.state.currentUser = sess.user;
+          if (sess.role === 'officer' && sess.user.deskId) {
+            this.state.currentOfficerDesk = sess.user.deskId;
+          }
+          if (this.state.currentView === 'login') {
+            this.state.currentView = sess.role;
+          }
+        } else {
+          this.state.currentRole = 'guest';
+          this.state.currentUser = null;
+          this.state.requests = [];
+          this.state.notifications = [];
+          if (['student', 'officer', 'admin'].includes(this.state.currentView)) {
+            this.state.currentView = 'login';
+          }
+        }
+      }
 
+      const keyRes = await fetch('/api/crypto/public-key').catch(() => null);
       if (keyRes && keyRes.ok) {
         const keyBundle = await keyRes.json();
         this.serverPublicJwk = keyBundle.publicKeyJwk || null;
       }
 
-      if (reqRes && reqRes.ok) {
-        const serverReqs = await reqRes.json();
-        if (Array.isArray(serverReqs) && serverReqs.length > 0) {
-          this.state.requests = serverReqs;
-        }
+      if (this.state.currentRole !== 'guest') {
+        await this.pullFromCloud();
+      } else {
+        this.save(false);
       }
 
-      if (notifRes && notifRes.ok) {
-        const serverNotifs = await notifRes.json();
-        if (Array.isArray(serverNotifs) && serverNotifs.length > 0) {
-          this.state.notifications = serverNotifs;
-        }
-      }
-
-      this.save(false);
-
-      // Subscribe to Server-Sent Events (SSE) on persistent local servers
+      // Subscribe to Server-Sent Events (SSE) on persistent local servers when authenticated
       const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-      if (isLocalHost && typeof EventSource !== 'undefined') {
+      if (isLocalHost && typeof EventSource !== 'undefined' && this.state.currentRole !== 'guest') {
         try {
           this.eventSource = new EventSource('/api/events');
           ['request_created', 'request_updated', 'sla_alert', 'sla_simulated'].forEach(evt => {
@@ -333,9 +226,9 @@ class StateStore {
         } catch (e) {}
       }
 
-      // Polling fallback (5s) for serverless deployments (e.g. Vercel)
+      // Polling fallback (5s) for serverless deployments (e.g. Vercel) when authenticated
       setInterval(() => {
-        if (document.visibilityState === 'visible') {
+        if (document.visibilityState === 'visible' && this.state.currentRole !== 'guest') {
           this.pullFromCloud();
         }
       }, 5000);
@@ -352,7 +245,7 @@ class StateStore {
 
   async pullFromCloud() {
     const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    if (this.syncMode === 'local_cache' || this.pendingSyncOps > 0) return;
+    if (this.syncMode === 'local_cache' || this.pendingSyncOps > 0 || this.state.currentRole === 'guest') return;
     if (this.syncMode === 'json_fallback' && !isLocalHost) {
       // Re-check health in case Atlas recovered; never pull stale RAM fallback over local state on serverless
       try {
@@ -366,9 +259,18 @@ class StateStore {
     }
     try {
       const [reqRes, notifRes] = await Promise.all([
-        fetch('/api/requests'),
-        fetch('/api/notifications')
+        fetch('/api/requests', { credentials: 'same-origin' }),
+        fetch('/api/notifications', { credentials: 'same-origin' })
       ]);
+      if (reqRes.status === 401) {
+        this.state.currentRole = 'guest';
+        this.state.currentUser = null;
+        this.state.requests = [];
+        this.state.notifications = [];
+        this.state.currentView = 'login';
+        this.save(false);
+        return;
+      }
       if (this.pendingSyncOps > 0) return;
       let changed = false;
       if (reqRes.ok) {
@@ -413,95 +315,123 @@ class StateStore {
     this.save();
   }
 
-  // Explicit Student Authentication
-  loginStudent(usn, pin) {
+  // Server-Side Authentication Helper (Zero client-side secret validation)
+  async authenticateWithServer(payload) {
+    if (typeof window === 'undefined' || window.location.protocol === 'file:') {
+      window.clearPassApp.showToast('SECURITY BLOCKED: Open ClearPass over HTTPS / HTTP server to authenticate.');
+      return null;
+    }
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        window.clearPassApp.showToast(`ACCESS DENIED: ${data.error || 'Authentication failed.'}`);
+        return null;
+      }
+      if (this.syncMode === 'local_cache') this.syncMode = 'server_connected';
+      return data;
+    } catch (err) {
+      window.clearPassApp.showToast('SECURITY ERROR: Unable to reach ClearPass authentication server.');
+      return null;
+    }
+  }
+
+  // Explicit Student Authentication (verified strictly server-side)
+  async loginStudent(usn, pin) {
     if (!usn || !usn.trim()) {
       window.clearPassApp.showToast('AUTHENTICATION FAILED: USN is required.');
       return false;
     }
-    const student = STUDENTS.find(s => s.usn.toUpperCase() === usn.trim().toUpperCase());
-    if (!student) {
-      window.clearPassApp.showToast(`ACCESS DENIED: Student USN '${usn}' not found in VVCE AIML Registry.`);
-      return false;
-    }
-    if (!pin || !pin.trim() || pin.trim() !== student.pin) {
-      window.clearPassApp.showToast(`ACCESS DENIED: Invalid Security PIN for ${student.name}.`);
+    if (!pin || !pin.trim()) {
+      window.clearPassApp.showToast('AUTHENTICATION FAILED: Security PIN is required.');
       return false;
     }
 
+    const auth = await this.authenticateWithServer({
+      role: 'student',
+      usn: usn.trim().toUpperCase(),
+      secret: pin.trim()
+    });
+    if (!auth) return false;
+
     this.state.currentRole = 'student';
-    this.state.currentUser = student;
+    this.state.currentUser = auth.user;
     this.state.currentView = 'student';
-    this.state.lookupHash = null; // Clear lookup hash so student sees THEIR OWN certificate
+    this.state.lookupHash = null;
     this.save();
-    window.clearPassApp.showToast(`VERIFIED: Signed in as ${student.name} (${student.usn})`);
+    await this.pullFromCloud();
+    window.clearPassApp.showToast(`VERIFIED: Signed in as ${auth.user.name} (${auth.user.usn})`);
     return true;
   }
 
-  // Explicit Officer Authentication
-  loginOfficer(deskId, pin) {
+  // Explicit Officer Authentication (verified strictly server-side)
+  async loginOfficer(deskId, pin) {
     if (!deskId) {
       window.clearPassApp.showToast('AUTHENTICATION FAILED: Please select your Department Desk.');
       return false;
     }
-    const desk = OFFICER_DESKS.find(d => d.id === deskId);
-    if (!desk) {
-      window.clearPassApp.showToast('ACCESS DENIED: Department desk not recognized.');
-      return false;
-    }
-    if (!pin || !pin.trim() || (pin.trim() !== desk.pin && pin.trim() !== 'vvce#faculty')) {
-      window.clearPassApp.showToast(`ACCESS DENIED: Invalid Faculty Clearance PIN for ${desk.name}.`);
+    if (!pin || !pin.trim()) {
+      window.clearPassApp.showToast('AUTHENTICATION FAILED: Faculty PIN is required.');
       return false;
     }
 
+    const auth = await this.authenticateWithServer({
+      role: 'officer',
+      deskId,
+      secret: pin.trim()
+    });
+    if (!auth) return false;
+
     this.state.currentRole = 'officer';
-    this.state.currentOfficerDesk = desk.id;
-    this.state.currentUser = {
-      name: desk.officerName,
-      deskName: desk.name,
-      roleTitle: desk.roleTitle,
-      deskId: desk.id
-    };
+    this.state.currentOfficerDesk = auth.user.deskId;
+    this.state.currentUser = auth.user;
     this.state.currentView = 'officer';
     this.save();
-    window.clearPassApp.showToast(`VERIFIED: Authorized as ${desk.name} (${desk.officerName})`);
+    await this.pullFromCloud();
+    window.clearPassApp.showToast(`VERIFIED: Authorized as ${auth.user.deskName} (${auth.user.name})`);
     return true;
   }
 
-  // Explicit Admin Authentication
-  loginAdmin(adminId, token) {
-    let id = adminId;
-    let pass = token;
-    if (token === undefined) {
-      pass = adminId;
-      id = 'DEAN-ACADEMICS-VVCE';
-    }
-
-    if (!id || id.trim().toUpperCase() !== 'DEAN-ACADEMICS-VVCE') {
-      window.clearPassApp.showToast('ACCESS DENIED: Institutional Admin ID not recognized.');
+  // Explicit Admin Authentication (verified strictly server-side)
+  async loginAdmin(adminId, token) {
+    if (!adminId || !adminId.trim() || !token || !token.trim()) {
+      window.clearPassApp.showToast('AUTHENTICATION FAILED: Admin ID and Master Security Token are required.');
       return false;
     }
 
-    if (!pass || !pass.trim() || pass.trim() !== 'vvce#admin#2026') {
-      window.clearPassApp.showToast('ACCESS DENIED: Invalid Master Security Token.');
-      return false;
-    }
+    const auth = await this.authenticateWithServer({
+      role: 'admin',
+      adminId: adminId.trim().toUpperCase(),
+      secret: token.trim()
+    });
+    if (!auth) return false;
 
     this.state.currentRole = 'admin';
-    this.state.currentUser = {
-      name: 'Dean of Academic Affairs',
-      roleTitle: 'Dean Academics & Principal Office',
-      dept: 'VVCE Administrative Cell'
-    };
+    this.state.currentUser = auth.user;
     this.state.currentView = 'admin';
     this.save();
+    await this.pullFromCloud();
     window.clearPassApp.showToast('VERIFIED: Institutional Administration Console Authenticated');
     return true;
   }
 
-  logout() {
+  async logout() {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch (e) {}
+    if (this.eventSource) {
+      try { this.eventSource.close(); } catch (e) {}
+      this.eventSource = null;
+    }
     this.state.currentRole = 'guest';
     this.state.currentUser = null;
+    this.state.requests = [];
+    this.state.notifications = [];
     this.state.currentView = 'login';
     this.state.lookupHash = null;
     this.save();
@@ -620,6 +550,7 @@ class StateStore {
       this.pendingSyncOps++;
       fetch('/api/requests', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           requestId: newId,
@@ -774,6 +705,7 @@ class StateStore {
       this.pendingSyncOps++;
       fetch(`/api/requests/${encodeURIComponent(reqId)}/action`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deskId, actorDeskId, action, remarks, officerName })
       }).then(async r => {
@@ -810,7 +742,7 @@ class StateStore {
   async runSlaSweep() {
     if (this.syncMode !== 'local_cache') {
       try {
-        const res = await fetch('/api/sla/evaluate', { method: 'POST' });
+        const res = await fetch('/api/sla/evaluate', { method: 'POST', credentials: 'same-origin' });
         if (res.ok) {
           await this.pullFromCloud();
           const data = await res.json();
@@ -865,6 +797,7 @@ class StateStore {
       try {
         const res = await fetch('/api/sla/simulate', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ hoursElapsed: 26 })
         });
@@ -893,7 +826,7 @@ class StateStore {
     (this.state.notifications || []).forEach(n => { n.read = true; });
     this.save(false);
     if (this.syncMode !== 'local_cache') {
-      try { await fetch('/api/notifications/mark-read', { method: 'POST' }); } catch (e) {}
+      try { await fetch('/api/notifications/mark-read', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
     }
   }
 }
@@ -1234,11 +1167,13 @@ class ClearPassUI {
 
       const form = container.querySelector('#form-login-student');
       if (form) {
-        form.onsubmit = (e) => {
+        form.onsubmit = async (e) => {
           e.preventDefault();
           const usn = document.getElementById('login-input-usn').value.trim();
           const pin = document.getElementById('login-input-pin').value.trim();
-          store.loginStudent(usn, pin);
+          const btn = document.getElementById('btn-submit-student-login');
+          if (btn) btn.disabled = true;
+          try { await store.loginStudent(usn, pin); } finally { if (btn) btn.disabled = false; }
         };
       }
     } else if (currentTab === 'officer') {
@@ -1267,12 +1202,14 @@ class ClearPassUI {
 
       const form = container.querySelector('#form-login-officer');
       if (form) {
-        form.onsubmit = (e) => {
+        form.onsubmit = async (e) => {
           e.preventDefault();
           const deskSelect = document.getElementById('login-select-desk');
           const deskId = deskSelect ? deskSelect.value : '';
           const pin = document.getElementById('login-input-officer-pin').value.trim();
-          store.loginOfficer(deskId, pin);
+          const btn = document.getElementById('btn-submit-officer-login');
+          if (btn) btn.disabled = true;
+          try { await store.loginOfficer(deskId, pin); } finally { if (btn) btn.disabled = false; }
         };
       }
     } else if (currentTab === 'admin') {
@@ -1280,7 +1217,7 @@ class ClearPassUI {
         <form id="form-login-admin" style="display: flex; flex-direction: column; gap: 16px;">
           <div class="form-field-group">
             <span class="field-label">Institutional Administrative ID</span>
-            <input type="text" id="login-input-admin-id" class="input-hairline" placeholder="Institutional Admin ID (e.g. DEAN-ACADEMICS-VVCE)" required autocomplete="username" />
+            <input type="text" id="login-input-admin-id" class="input-hairline" placeholder="Enter Institutional Admin ID" required autocomplete="username" />
           </div>
           <div class="form-field-group">
             <span class="field-label">Master Security Token</span>
@@ -1294,11 +1231,13 @@ class ClearPassUI {
 
       const form = container.querySelector('#form-login-admin');
       if (form) {
-        form.onsubmit = (e) => {
+        form.onsubmit = async (e) => {
           e.preventDefault();
           const adminId = document.getElementById('login-input-admin-id') ? document.getElementById('login-input-admin-id').value.trim() : '';
           const token = document.getElementById('login-input-admin-token').value.trim();
-          store.loginAdmin(adminId, token);
+          const btn = document.getElementById('btn-submit-admin-login');
+          if (btn) btn.disabled = true;
+          try { await store.loginAdmin(adminId, token); } finally { if (btn) btn.disabled = false; }
         };
       }
     }

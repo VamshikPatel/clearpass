@@ -6,6 +6,18 @@
       "destination": "/api/index"
     },
     {
+      "source": "/(server_node\\.js|server\\.py|seed_mongo\\.js|clearpass_store\\.json|clearpass\\.db|package\\.json|package-lock\\.json|requirements\\.txt|run_clearpass\\.bat)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/lib/(auth\\.js|pki_node\\.js|sla_engine\\.js)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/models/:path*",
+      "destination": "/api/index"
+    },
+    {
       "source": "/verify/:path*",
       "destination": "/index.html"
     }
