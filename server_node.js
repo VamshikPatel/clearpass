@@ -16,6 +16,17 @@ const ClearanceRequest = require('./models/ClearanceRequest');
 const NotificationLog = require('./models/NotificationLog');
 const { signCertificate, verifyCertificate, getPublicKeyBundle } = require('./lib/pki_node');
 const { createTransitionNotifications, evaluateRequestSla, formatElapsedWait, verifySmtpConnection } = require('./lib/sla_engine');
+const {
+  attachSession,
+  requireAuth,
+  requireRole,
+  setSessionCookie,
+  clearSessionCookie,
+  authenticateCredentials,
+  checkLoginRateLimit,
+  recordFailedLogin,
+  clearLoginRateLimit
+} = require('./lib/auth');
 
 function formatIstTimestamp(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -38,7 +49,48 @@ const FALLBACK_FILE = path.join(__dirname, 'clearpass_store.json');
 
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname)));
+
+// Security headers & prevent caching of API responses
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  }
+  next();
+});
+
+app.use(attachSession);
+
+// Allowlisted public frontend assets ONLY (never serve server_node.js, lib/auth.js, clearpass_store.json, .env, .keys, etc.)
+const PUBLIC_FILES = new Set([
+  '/index.html',
+  '/styles.css',
+  '/app.js',
+  '/crypto-pki.js',
+  '/qrcode-generator.js',
+  '/qr-scanner-webrtc.js',
+  '/lib/jsQR.js'
+]);
+
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (PUBLIC_FILES.has(req.path)) {
+    return res.sendFile(path.join(__dirname, req.path.replace(/^\/+/, '')));
+  }
+  if (req.path.startsWith('/assets/')) {
+    const safeRel = path.normalize(req.path).replace(/^(\.\.[/\\])+/, '').replace(/^[/\\]+/, '');
+    if (safeRel.startsWith('assets' + path.sep) || safeRel.startsWith('assets/')) {
+      const target = path.join(__dirname, safeRel);
+      if (fs.existsSync(target) && fs.statSync(target).isFile()) {
+        return res.sendFile(target);
+      }
+    }
+    return res.status(404).end();
+  }
+  return next();
+});
 
 const DEFAULT_DESKS = [
   { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana (Chief Librarian)', slaHours: 24 },
@@ -213,10 +265,6 @@ app.get('/api/health', async (req, res) => {
     institution: 'Vidyavardhaka College of Engineering (VVCE), Mysuru',
     database: isMongoReady() ? dbMode : 'json_fallback',
     mongoConnected: isMongoReady(),
-    mongoUriConfigured: Boolean(process.env.MONGODB_URI),
-    mongoError: isMongoReady() ? null : lastMongoError,
-    smtpConfigured: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
-    sseClients: sseClients.size,
     pki: {
       keyId: pki.keyId,
       algorithm: pki.algorithm
@@ -225,8 +273,49 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
-// Real-time Server-Sent Events stream for cross-device sync
-app.get('/api/events', (req, res) => {
+// Server-side authentication endpoints (zero client-side secret validation)
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const clientIp = String(req.headers['x-forwarded-for'] || req.ip || 'unknown').split(',')[0].trim();
+    if (!checkLoginRateLimit(clientIp)) {
+      return res.status(429).json({ ok: false, error: 'Too many failed sign-in attempts. Wait 5 minutes and try again.' });
+    }
+
+    await ensureDatabase();
+    const { role, usn, deskId, adminId, secret } = req.body || {};
+    const result = await authenticateCredentials(
+      { role, usn, deskId, adminId, secret },
+      Student,
+      isMongoReady()
+    );
+
+    if (!result.ok) {
+      recordFailedLogin(clientIp);
+      return res.status(result.status || 401).json({ ok: false, error: result.error });
+    }
+
+    clearLoginRateLimit(clientIp);
+    setSessionCookie(req, res, { role: result.role, user: result.user });
+    return res.json({ ok: true, authenticated: true, role: result.role, user: result.user });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: 'Authentication service error.' });
+  }
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  clearSessionCookie(req, res);
+  res.json({ ok: true, authenticated: false });
+});
+
+app.get('/api/auth/session', (req, res) => {
+  if (!req.auth) {
+    return res.json({ authenticated: false, role: 'guest', user: null });
+  }
+  return res.json({ authenticated: true, role: req.auth.role, user: req.auth.user });
+});
+
+// Real-time Server-Sent Events stream for authenticated sessions
+app.get('/api/events', requireAuth, (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -250,33 +339,41 @@ app.get('/api/crypto/public-key', (req, res) => {
   res.json(getPublicKeyBundle());
 });
 
-// SMTP diagnostic verification endpoint
-app.get('/api/email/verify', async (req, res) => {
+// SMTP diagnostic verification endpoint (Admin only)
+app.get('/api/email/verify', requireRole('admin'), async (req, res) => {
   const result = await verifySmtpConnection();
   res.status(result.ok ? 200 : 500).json(result);
 });
 
-// GET all clearance requests (auto-evaluates SLA elapsed time)
-app.get('/api/requests', async (req, res) => {
+// GET clearance requests (Authenticated & Role-Scoped)
+app.get('/api/requests', requireAuth, async (req, res) => {
   try {
     await ensureDatabase();
     await runSlaSweep();
+    const isStudent = req.auth.role === 'student';
+    const studentUsn = isStudent ? String(req.auth.user?.usn || '').toUpperCase() : null;
+
     if (isMongoReady()) {
-      const requests = await ClearanceRequest.find().sort({ createdAt: -1 });
+      const query = isStudent ? { usn: studentUsn } : {};
+      const requests = await ClearanceRequest.find(query).sort({ createdAt: -1 });
       return res.json(requests.map(serializeRequest));
     }
     const store = loadFallbackStore();
-    return res.json(store.requests.map(serializeRequest));
+    const list = isStudent
+      ? store.requests.filter(r => String(r.usn || '').toUpperCase() === studentUsn)
+      : store.requests;
+    return res.json(list.map(serializeRequest));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST create new clearance request
-app.post('/api/requests', async (req, res) => {
+// POST create new clearance request (Authenticated Student only; USN bound to session)
+app.post('/api/requests', requireRole('student'), async (req, res) => {
   try {
     await ensureDatabase();
-    const { usn, studentName, type, purpose, department, semester, requestId } = req.body || {};
+    const { type, purpose, requestId } = req.body || {};
+    const authUser = req.auth.user || {};
     const now = new Date();
     const reqId = requestId || `CP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -292,10 +389,10 @@ app.post('/api/requests', async (req, res) => {
 
     const reqPayload = {
       requestId: reqId,
-      usn: (usn || '4VV24CI175').toUpperCase(),
-      studentName: studentName || 'Vamshik Patela ES',
-      department: department || 'CSE (AIML)',
-      semester: semester || '05',
+      usn: String(authUser.usn || '').toUpperCase(),
+      studentName: authUser.name || 'VVCE Student',
+      department: authUser.dept || 'CSE (AIML)',
+      semester: authUser.sem || '05',
       type: type || 'Semester No-Dues Clearance',
       purpose: purpose || 'End-Term Examination Hall Ticket Eligibility',
       status: 'in_progress',
@@ -305,7 +402,7 @@ app.post('/api/requests', async (req, res) => {
       steps,
       auditTrail: [{
         action: 'INITIATED',
-        actor: studentName || 'Vamshik Patela ES',
+        actor: authUser.name || 'VVCE Student',
         desk: 'STUDENT_PORTAL',
         details: `Initiated ${type || 'Clearance Request'}`
       }]
@@ -340,15 +437,18 @@ app.post('/api/requests', async (req, res) => {
   }
 });
 
-// POST officer triage action: approve, correction, reject
-app.post('/api/requests/:id/action', async (req, res) => {
+// POST officer triage action: approve, correction, reject (Authenticated Officer bound to own desk)
+app.post('/api/requests/:id/action', requireRole('officer'), async (req, res) => {
   try {
     await ensureDatabase();
     const { id } = req.params;
-    const { deskId, actorDeskId, action, remarks, officerName } = req.body || {};
-    if (actorDeskId && actorDeskId !== deskId) {
-      return res.status(403).json({ error: `RBAC Violation: ${actorDeskId.toUpperCase()} officer cannot sign ${deskId.toUpperCase()} step.` });
+    const { deskId, action, remarks } = req.body || {};
+    const sessionDeskId = req.auth.user?.deskId;
+    const sessionOfficerName = req.auth.user?.name;
+    if (!sessionDeskId || sessionDeskId !== deskId) {
+      return res.status(403).json({ error: `RBAC Violation: ${String(sessionDeskId || 'UNKNOWN').toUpperCase()} officer cannot sign ${String(deskId || '').toUpperCase()} step.` });
     }
+    const officerName = sessionOfficerName;
     const now = new Date();
     const timeStr = formatIstTimestamp(now);
 
@@ -520,30 +620,45 @@ app.post('/api/verify/tamper-check', async (req, res) => {
   }
 });
 
-// GET notification & webhook dispatch log
-app.get('/api/notifications', async (req, res) => {
+// GET notification & webhook dispatch log (Authenticated & Scoped)
+app.get('/api/notifications', requireAuth, async (req, res) => {
   try {
     await ensureDatabase();
+    const isStudent = req.auth.role === 'student';
+    const studentUsn = isStudent ? String(req.auth.user?.usn || '').toUpperCase() : null;
+
     if (isMongoReady()) {
-      const logs = await NotificationLog.find().sort({ createdAt: -1 }).limit(60);
+      const query = isStudent ? { usn: studentUsn } : {};
+      const logs = await NotificationLog.find(query).sort({ createdAt: -1 }).limit(60);
       return res.json(logs);
     }
     const store = loadFallbackStore();
-    return res.json((store.notifications || []).slice(0, 60));
+    const logs = isStudent
+      ? (store.notifications || []).filter(n => String(n.usn || '').toUpperCase() === studentUsn)
+      : (store.notifications || []);
+    return res.json(logs.slice(0, 60));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST mark notifications read
-app.post('/api/notifications/mark-read', async (req, res) => {
+// POST mark notifications read (Authenticated)
+app.post('/api/notifications/mark-read', requireAuth, async (req, res) => {
   try {
     await ensureDatabase();
+    const isStudent = req.auth.role === 'student';
+    const studentUsn = isStudent ? String(req.auth.user?.usn || '').toUpperCase() : null;
+
     if (isMongoReady()) {
-      await NotificationLog.updateMany({ read: false }, { $set: { read: true } });
+      const filter = isStudent ? { read: false, usn: studentUsn } : { read: false };
+      await NotificationLog.updateMany(filter, { $set: { read: true } });
     } else {
       const store = loadFallbackStore();
-      (store.notifications || []).forEach(n => { n.read = true; });
+      (store.notifications || []).forEach(n => {
+        if (!isStudent || String(n.usn || '').toUpperCase() === studentUsn) {
+          n.read = true;
+        }
+      });
       saveFallbackStore();
     }
     res.json({ success: true });
@@ -552,8 +667,8 @@ app.post('/api/notifications/mark-read', async (req, res) => {
   }
 });
 
-// POST trigger on-demand SLA sweep
-app.post('/api/sla/evaluate', async (req, res) => {
+// POST trigger on-demand SLA sweep (Admin only)
+app.post('/api/sla/evaluate', requireRole('admin'), async (req, res) => {
   try {
     const notifications = await runSlaSweep(new Date());
     res.json({ success: true, triggeredCount: notifications.length, notifications });
@@ -562,8 +677,8 @@ app.post('/api/sla/evaluate', async (req, res) => {
   }
 });
 
-// POST simulate elapsed hours on an active request (for Review-3 SLA escalation demonstration)
-app.post('/api/sla/simulate', async (req, res) => {
+// POST simulate elapsed hours on an active request (Admin only)
+app.post('/api/sla/simulate', requireRole('admin'), async (req, res) => {
   try {
     await ensureDatabase();
     const { requestId, hoursElapsed = 26 } = req.body || {};
@@ -610,9 +725,13 @@ app.post('/api/sla/simulate', async (req, res) => {
   }
 });
 
-// Serve frontend for all standard routes
-app.get('*', (req, res) => {
+// Block direct exposure of non-public files & serve SPA root/verify paths
+app.get(['/', '/verify', '/verify/*'], (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found' });
 });
 
 if (require.main === module) {
