@@ -28,25 +28,56 @@ const DESK_EMAILS = {
   hod: 'hod.aiml@vvce.ac.in'
 };
 
-function computeElapsedInfo(req) {
-  if (!req || req.status !== 'in_progress' || !req.activeDesk) {
-    return { elapsedHours: 0, slaHours: 24, status: 'done', label: req ? req.elapsedWait : 'DONE' };
+const PARALLEL_DESKS = ['library', 'hostel', 'accounts', 'lab'];
+
+function getActiveSteps(req) {
+  return ((req && req.steps) || []).filter(s => s.status === 'active');
+}
+
+function getActiveDeskIds(req) {
+  const fromSteps = getActiveSteps(req).map(s => s.deskId);
+  if (fromSteps.length > 0) return fromSteps;
+  if (Array.isArray(req && req.activeDesks)) return req.activeDesks;
+  if (req && req.activeDesk) return [req.activeDesk];
+  return [];
+}
+
+function computeElapsedInfo(req, specificDeskId = null) {
+  if (!req) return { elapsedHours: 0, slaHours: 24, status: 'done', label: 'DONE' };
+  const steps = req.steps || [];
+  let targetSteps = [];
+  if (specificDeskId) {
+    const s = steps.find(st => st.deskId === specificDeskId);
+    if (s && s.status === 'active') targetSteps = [s];
+  } else {
+    targetSteps = steps.filter(s => s.status === 'active');
   }
-  const activeStep = (req.steps || []).find(s => s.deskId === req.activeDesk && s.status === 'active');
-  const slaHours = (activeStep && activeStep.slaHours) || 24;
-  const enteredRaw = (activeStep && activeStep.enteredAt) || req.deskEnteredAt;
-  if (!enteredRaw) {
-    return { elapsedHours: 2.2, slaHours, status: 'ok', label: req.elapsedWait || '2H 14M' };
+
+  if (req.status !== 'in_progress' || targetSteps.length === 0) {
+    return { elapsedHours: 0, slaHours: 24, status: 'done', label: req.elapsedWait || 'DONE' };
   }
-  const enteredAt = new Date(enteredRaw).getTime();
-  const elapsedMs = Math.max(60000, Date.now() - enteredAt);
-  const elapsedHours = elapsedMs / (1000 * 60 * 60);
-  const totalMins = Math.floor(elapsedMs / 60000);
-  const hrs = Math.floor(totalMins / 60);
-  const mins = totalMins % 60;
-  const label = hrs === 0 ? `${mins}M` : `${hrs}H ${String(mins).padStart(2, '0')}M`;
-  const status = elapsedHours >= slaHours ? 'breach' : (elapsedHours >= slaHours * 0.75 ? 'warn' : 'ok');
-  return { elapsedHours, slaHours, status, label };
+
+  let worst = { elapsedHours: 0, slaHours: 24, status: 'ok', label: req.elapsedWait || 'JUST NOW' };
+  for (const activeStep of targetSteps) {
+    const slaHours = activeStep.slaHours || 24;
+    const enteredRaw = activeStep.enteredAt || req.deskEnteredAt;
+    if (!enteredRaw) {
+      if (2.2 >= worst.elapsedHours) worst = { elapsedHours: 2.2, slaHours, status: 'ok', label: req.elapsedWait || '2H 14M' };
+      continue;
+    }
+    const enteredAt = new Date(enteredRaw).getTime();
+    const elapsedMs = Math.max(60000, Date.now() - enteredAt);
+    const elapsedHours = elapsedMs / (1000 * 60 * 60);
+    const totalMins = Math.floor(elapsedMs / 60000);
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    const label = hrs === 0 ? `${mins}M` : `${hrs}H ${String(mins).padStart(2, '0')}M`;
+    const status = elapsedHours >= slaHours ? 'breach' : (elapsedHours >= slaHours * 0.75 ? 'warn' : 'ok');
+    if (elapsedHours >= worst.elapsedHours) {
+      worst = { elapsedHours, slaHours, status, label };
+    }
+  }
+  return worst;
 }
 
 // Reactive State Store with LocalStorage + MongoDB Atlas Cloud Sync
@@ -55,6 +86,13 @@ class StateStore {
     ['clearpass_state', 'clearpass_v1_state', 'clearpass_v2_state', 'clearpass_v3_state', 'clearpass_v4_state', 'clearpass_v5_state', 'clearpass_v6_state'].forEach(k => {
       try { localStorage.removeItem(k); } catch (e) {}
     });
+
+    this.subscribers = [];
+    this.syncMode = 'local_cache';
+    this.pendingSyncOps = 0;
+    this.serverPublicJwk = null;
+    this.eventSource = null;
+    this.syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('clearpass_sync') : null;
 
     const saved = localStorage.getItem('clearpass_v7_state');
     if (saved) {
@@ -69,13 +107,6 @@ class StateStore {
       this.state = this.getInitialState();
       this.save(false);
     }
-
-    this.subscribers = [];
-    this.syncMode = 'local_cache';
-    this.pendingSyncOps = 0;
-    this.serverPublicJwk = null;
-    this.eventSource = null;
-    this.syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('clearpass_sync') : null;
     if (this.syncChannel) {
       this.syncChannel.onmessage = (ev) => {
         if (ev.data && ev.data.requests && this.state.currentRole !== 'guest') {
@@ -239,7 +270,7 @@ class StateStore {
 
   getRequestsFingerprint(list) {
     return (list || []).map(r =>
-      `${r.id || r.requestId}:${r.status}:${r.activeDesk || ''}:${r.elapsedWait || ''}:${r.certificateHash || ''}:${(r.steps || []).map(s => `${s.status}:${s.slaBreachEscalated ? 1 : 0}`).join(',')}`
+      `${r.id || r.requestId}:${r.status}:${getActiveDeskIds(r).join(',')}:${r.elapsedWait || ''}:${r.certificateHash || ''}:${(r.steps || []).map(s => `${s.status}:${s.slaBreachEscalated ? 1 : 0}`).join(',')}`
     ).join('|');
   }
 
@@ -520,13 +551,14 @@ class StateStore {
       certificateHash: null,
       pkiSignature: null,
       activeDesk: 'library',
+      activeDesks: ['library', 'hostel', 'accounts', 'lab'],
       deskEnteredAt: nowIso,
       elapsedWait: 'JUST NOW',
       steps: [
         { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana (Chief Librarian)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: 24 },
-        { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P (Hostel Warden)', status: 'pending', remarks: null, timestamp: null, slaHours: 48 },
-        { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', status: 'pending', remarks: null, timestamp: null, slaHours: 24 },
-        { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K (Lab In-charge)', status: 'pending', remarks: null, timestamp: null, slaHours: 24 },
+        { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P (Hostel Warden)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: 48 },
+        { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: 24 },
+        { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K (Lab In-charge)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: 24 },
         { order: 5, deskId: 'hod', deskName: 'HOD', fullName: 'HOD - Dept. of CSE (AIML)', officerName: 'Dr Aditya CR (Prof & HOD)', status: 'pending', remarks: null, timestamp: null, slaHours: 24 }
       ]
     };
@@ -601,48 +633,45 @@ class StateStore {
     const studentEmail = (studentObj && studentObj.email) || `${req.usn.toLowerCase()}@vvce.ac.in`;
 
     if (action === 'approve') {
+      if (deskId === 'hod') {
+        const prereqIncomplete = PARALLEL_DESKS.some(pid => {
+          const ps = req.steps.find(s => s.deskId === pid);
+          return !ps || ps.status !== 'completed';
+        });
+        if (prereqIncomplete) {
+          if (window.clearPassApp) {
+            window.clearPassApp.showToast('LOCKED: All 4 parallel desks must clear before HOD final seal.');
+          }
+          return false;
+        }
+      }
+
       step.status = 'completed';
       step.remarks = remarks || 'Clearance granted. No outstanding liabilities.';
       step.timestamp = timeStr;
       step.completedAt = nowIso;
 
-      if (currentStepIndex < req.steps.length - 1) {
-        const nextStep = req.steps[currentStepIndex + 1];
-        nextStep.status = 'active';
-        nextStep.enteredAt = nowIso;
-        nextStep.slaWarningSent = false;
-        nextStep.slaBreachEscalated = false;
-        req.status = 'in_progress';
-        req.activeDesk = nextStep.deskId;
-        req.deskEnteredAt = nowIso;
-        req.elapsedWait = '1M';
-
-        if (this.syncMode === 'local_cache') {
-          this.pushLocalNotification({
-            request: req,
-            eventType: 'DESK_APPROVED',
-            channel: 'EMAIL_SIMULATED',
-            recipientEmail: studentEmail,
-            recipientRole: 'student',
-            deskId,
-            subject: `[ClearPass] ${req.id}: ${step.fullName} Cleared (${req.steps.filter(s => s.status === 'completed').length}/5) — Pending: ${req.steps.filter(s => s.status === 'active' || s.status === 'pending').map(s => s.deskName).join(', ')}`,
-            message: `${step.officerName} cleared ${step.fullName}. Remaining pending: ${req.steps.filter(s => s.status === 'active' || s.status === 'pending').map(s => s.fullName).join(', ')}.`
-          });
-          this.pushLocalNotification({
-            request: req,
-            eventType: 'DESK_APPROVED',
-            channel: 'WEBHOOK_DISPATCH',
-            recipientEmail: DESK_EMAILS[nextStep.deskId] || 'desk@vvce.ac.in',
-            recipientRole: 'officer',
-            deskId: nextStep.deskId,
-            subject: `[ClearPass Incoming] ${req.id} (${req.usn}) queued at ${nextStep.fullName}`,
-            message: `Forwarded from ${step.fullName}. SLA limit: ${nextStep.slaHours || 24}H.`,
-            webhookPayload: { eventType: 'DESK_APPROVED', protocolId: req.id, deskId: nextStep.deskId, timestamp: nowIso }
-          });
+      if (deskId !== 'hod') {
+        const allParallelDone = PARALLEL_DESKS.every(pid => {
+          const ps = req.steps.find(s => s.deskId === pid);
+          return ps && ps.status === 'completed';
+        });
+        const hodStep = req.steps.find(s => s.deskId === 'hod');
+        if (allParallelDone && hodStep && hodStep.status === 'pending') {
+          hodStep.status = 'active';
+          hodStep.enteredAt = nowIso;
+          hodStep.slaWarningSent = false;
+          hodStep.slaBreachEscalated = false;
         }
+        const activeIds = req.steps.filter(s => s.status === 'active').map(s => s.deskId);
+        req.status = req.steps.some(s => s.status === 'correction') ? 'action_required' : 'in_progress';
+        req.activeDesks = activeIds;
+        req.activeDesk = activeIds[0] || null;
+        req.deskEnteredAt = nowIso;
       } else {
         // Final HOD Sign-off: Sign with ECDSA P-256 PKI
         req.status = 'approved';
+        req.activeDesks = [];
         req.activeDesk = null;
         req.elapsedWait = 'FULLY CLEARED';
         req.updatedAt = nowIso;
@@ -919,7 +948,7 @@ class ClearPassUI {
         const purpose = document.getElementById('input-req-purpose').value;
         const created = store.createClearanceRequest({ type, purpose });
         this.closeModal('modal-new-request');
-        this.showToast(`CLEARANCE PROTOCOL ${created.id} CREATED & ROUTED TO LIBRARY`);
+        this.showToast(`CLEARANCE PROTOCOL ${created.id} DISPATCHED TO 4 DESKS IN PARALLEL`);
       });
     }
 
@@ -1285,7 +1314,12 @@ class ClearPassUI {
       return;
     }
 
-    const currentActiveStep = activeReq.steps.find(s => s.status === 'active');
+    const activeSteps = getActiveSteps(activeReq);
+    const activeLabels = activeSteps.map(s => s.deskName.toUpperCase());
+    const clearedParallelCount = (activeReq.steps || []).filter(s => PARALLEL_DESKS.includes(s.deskId) && s.status === 'completed').length;
+    const totalClearedCount = (activeReq.steps || []).filter(s => s.status === 'completed').length;
+    const parallelSteps = (activeReq.steps || []).filter(s => s.deskId !== 'hod');
+    const hodStep = (activeReq.steps || []).find(s => s.deskId === 'hod');
     const slaInfo = computeElapsedInfo(activeReq);
     const slaLabel = slaInfo.status === 'breach' ? 'SLA BREACHED · ESCALATED' : (slaInfo.status === 'warn' ? 'SLA WARNING' : `SLA ${slaInfo.slaHours}H`);
 
@@ -1295,23 +1329,51 @@ class ClearPassUI {
           <span class="req-id">${activeReq.id}</span>
           <span style="color: var(--border-medium);">/</span>
           <span class="req-type">${activeReq.type}</span>
+          <span class="parallel-phase-badge">${totalClearedCount}/5 DESKS CLEARED</span>
         </div>
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-          ${activeReq.activeDesk ? `
+          ${activeSteps.length > 0 ? `
             <span class="sla-pill ${slaInfo.status}">${slaLabel}</span>
             <div class="mono-label" style="color: var(--accent-volt); display: flex; align-items: center; gap: 6px;">
               <span class="volt-dot" style="width: 6px; height: 6px;"></span>
-              <span>WAITING AT ${activeReq.activeDesk.toUpperCase()} · ${slaInfo.label}</span>
+              <span>PARALLEL ACTIVE (${activeSteps.length}): ${activeLabels.join(' · ')} · ${slaInfo.label}</span>
             </div>
+          ` : (activeReq.status === 'approved' ? `
+            <div class="mono-label" style="color: var(--state-approved); font-weight: 700;">✓ FULLY CLEARED &amp; PKI SIGNED</div>
           ` : `
-            <div class="mono-label" style="color: var(--state-approved); font-weight: 700;">✓ FULLY CLEARED & PKI SIGNED</div>
-          `}
+            <div class="mono-label" style="color: var(--state-correction); font-weight: 700;">! ATTENTION REQUIRED</div>
+          `)}
         </div>
       </div>
 
-      <!-- Sequential 5-Desk Grid (LIBRARY -> HOSTEL -> ACCOUNTS -> LAB -> HOD) -->
-      <div class="rail-grid-steps">
-        ${activeReq.steps.map(step => this.renderRailNodeHTML(step)).join('')}
+      <!-- Parallel Multi-Desk Dispatch Architecture (4 Simultaneous Desks -> HOD Gate) -->
+      <div class="parallel-architecture-wrap">
+        <div class="parallel-phase-col">
+          <div class="phase-strip-header">
+            <span class="mono-label" style="color: var(--accent-volt);">PHASE 01 // PARALLEL MULTI-DESK DISPATCH (${clearedParallelCount}/4 CLEARED)</span>
+            <span class="mono-label" style="font-size: 9px;">ALL 4 DESKS RECEIVE REQUEST SIMULTANEOUSLY</span>
+          </div>
+          <div class="rail-grid-steps parallel-4">
+            ${parallelSteps.map(step => this.renderRailNodeHTML(step, activeReq)).join('')}
+          </div>
+        </div>
+
+        <div class="parallel-convergence-bridge" aria-hidden="true">
+          <span class="bridge-line ${clearedParallelCount === 4 ? 'ready' : ''}"></span>
+          <span class="mono-label bridge-pill ${clearedParallelCount === 4 ? 'ready' : ''}">
+            ${clearedParallelCount === 4 ? '4/4 READY ➔' : `${clearedParallelCount}/4 WAIT`}
+          </span>
+          <span class="bridge-line ${clearedParallelCount === 4 ? 'ready' : ''}"></span>
+        </div>
+
+        <div class="hod-gate-col">
+          <div class="phase-strip-header">
+            <span class="mono-label">PHASE 02 // FINAL SEAL</span>
+          </div>
+          <div class="rail-grid-steps single-gate">
+            ${hodStep ? this.renderRailNodeHTML(hodStep, activeReq, clearedParallelCount < 4 ? `AWAITING ${4 - clearedParallelCount} PARALLEL DESK(S)` : null) : ''}
+          </div>
+        </div>
       </div>
 
       <!-- Certificate Drawer Unlocked on Completion for THIS Student -->
@@ -1327,7 +1389,7 @@ class ClearPassUI {
     }
   }
 
-  renderRailNodeHTML(step) {
+  renderRailNodeHTML(step, req = null, pendingOverrideText = null) {
     const isCompleted = step.status === 'completed';
     const isActive = step.status === 'active';
     const isRejected = step.status === 'rejected';
@@ -1338,6 +1400,8 @@ class ClearPassUI {
     else if (isActive) stateClass = 'active';
     else if (isRejected) stateClass = 'rejected';
     else if (isCorrection) stateClass = 'correction';
+
+    const stepSla = (isActive && req) ? computeElapsedInfo(req, step.deskId) : null;
 
     return `
       <div class="rail-node-block ${stateClass}">
@@ -1355,7 +1419,7 @@ class ClearPassUI {
         </div>
 
         <div class="node-timestamp-mono">
-          ${isCompleted ? step.timestamp : (isActive ? 'WAITING APPROVAL' : 'PENDING ROUTE')}
+          ${isCompleted ? step.timestamp : (isActive ? `ACTIVE · ${stepSla ? stepSla.label : 'AWAITING'}` : (pendingOverrideText || 'AWAITING 4/4 DESKS'))}
         </div>
       </div>
     `;
@@ -1473,9 +1537,18 @@ class ClearPassUI {
     if (activeFilter !== 'all') {
       list = list.filter(r => {
         const step = r.steps.find(s => s.deskId === activeFilter);
-        return step && (step.status === 'active' || step.status === 'completed');
+        return step && ['active', 'completed', 'correction', 'rejected'].includes(step.status);
       });
     }
+
+    // Sort actionable/active rows to the top of the ledger
+    list = [...list].sort((a, b) => {
+      const targetDesk = activeFilter === 'all' ? null : activeFilter;
+      const sa = targetDesk ? a.steps.find(s => s.deskId === targetDesk) : null;
+      const sb = targetDesk ? b.steps.find(s => s.deskId === targetDesk) : null;
+      const score = (st) => (st && st.status === 'active' ? 0 : (st && st.status === 'correction' ? 1 : 2));
+      return score(sa) - score(sb);
+    });
 
     if (list.length === 0) {
       container.innerHTML = `
@@ -1491,19 +1564,20 @@ class ClearPassUI {
     container.innerHTML = list.map(req => {
       const step = req.steps.find(s => s.deskId === (activeFilter === 'all' ? (req.activeDesk || 'library') : activeFilter)) || req.steps[0];
       const isExpanded = this.expandedLedgerRowId === req.id;
-      const isActionable = step.status === 'active';
+      const isActionable = step.status === 'active' || step.status === 'correction';
       const canTriage = isActionable && currentOfficer && step.deskId === currentOfficer.deskId;
 
       const deskPreset = OFFICER_DESKS.find(d => d.id === step.deskId);
       const defaultRemark = deskPreset ? deskPreset.defaultRemark : 'Clearance verified. Zero outstanding liabilities.';
-      const slaInfo = computeElapsedInfo(req);
+      const slaInfo = computeElapsedInfo(req, step.deskId);
+      const parallelDone = req.steps.filter(s => PARALLEL_DESKS.includes(s.deskId) && s.status === 'completed').length;
 
       return `
         <tr class="ledger-row ${isExpanded ? 'expanded' : ''}" data-req-id="${req.id}" style="${isActionable ? 'border-left: 2px solid var(--accent-volt);' : ''}">
           <td class="ledger-cell ledger-cell-mono">${req.usn}</td>
           <td class="ledger-cell">
             <div style="font-weight: 600; color: var(--text-bone);">${req.studentName}</div>
-            <div class="mono-label" style="font-size: 10px;">${req.dept} · SEM ${req.sem}</div>
+            <div class="mono-label" style="font-size: 10px;">${req.dept} · SEM ${req.sem} · ${parallelDone}/4 PARALLEL CLEARED</div>
           </td>
           <td class="ledger-cell">${req.type}</td>
           <td class="ledger-cell mono-label">
@@ -1671,11 +1745,12 @@ class ClearPassUI {
                 const statusText = info.status === 'breach'
                   ? 'SLA BREACHED · ESCALATED TO HOD'
                   : (info.status === 'warn' ? 'WARNING (>=75% SLA)' : 'WITHIN SLA');
+                const activeNames = getActiveDeskIds(req).map(d => d.toUpperCase()).join(' · ') || 'HOD';
                 return `
                   <tr>
                     <td class="mono-bold" style="color: var(--accent-volt);">${req.id}</td>
                     <td>${req.studentName} <span class="mono-label">(${req.usn})</span></td>
-                    <td class="mono-label">${(req.activeDesk || '').toUpperCase()}</td>
+                    <td class="mono-label">${activeNames}</td>
                     <td class="mono-label">${info.label} / ${info.slaHours}H</td>
                     <td><span class="sla-pill ${info.status}">${statusText}</span></td>
                   </tr>
@@ -1770,29 +1845,33 @@ class ClearPassUI {
       }
 
       if (myReq.status !== 'approved') {
-        const activeStep = myReq.steps.find(s => s.status === 'active') || myReq.steps[0];
+        const activeSteps = getActiveSteps(myReq);
+        const activeDeskLabel = activeSteps.length > 0
+          ? activeSteps.map(s => s.fullName.toUpperCase()).join(' · ')
+          : 'CORRECTION / PENDING';
+        const clearedCount = (myReq.steps || []).filter(s => s.status === 'completed').length;
         const slaInfo = computeElapsedInfo(myReq);
         container.innerHTML = `
           <div style="max-width: 660px; margin: 24px auto; background: #0E0E12; border: 1px solid var(--border-medium); padding: 32px 36px;">
-            <div class="mono-label" style="color: var(--accent-volt); font-size: 11px; margin-bottom: 8px;">[STATUS: CLEARANCE IN PROGRESS]</div>
+            <div class="mono-label" style="color: var(--accent-volt); font-size: 11px; margin-bottom: 8px;">[STATUS: PARALLEL CLEARANCE IN PROGRESS · ${clearedCount}/5 CLEARED]</div>
             <h2 style="font-family: var(--font-serif); font-size: 28px; color: var(--text-bone); margin-bottom: 8px; font-weight: 400;">
               Clearance Pass Pending Final Approvals
             </h2>
             <p style="font-size: 13px; color: var(--text-slate); line-height: 1.6; margin-bottom: 24px;">
-              Your clearance protocol (<strong>${myReq.id}</strong>) is actively routing across department desks. An ECDSA P-256 PKI-signed certificate and official QR verification pass will be issued here immediately once all 5 desks complete sign-off.
+              Your clearance protocol (<strong>${myReq.id}</strong>) was dispatched in parallel to all department desks. An ECDSA P-256 PKI-signed certificate and official QR verification pass will be issued here immediately once all 5 desks complete sign-off.
             </p>
 
             <div style="background: #09090C; border: 1px solid var(--border-subtle); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px;">
-              <div style="display: flex; justify-content: space-between; font-size: 12px;">
-                <span class="mono-label">CURRENT ACTIVE DESK</span>
-                <span class="mono-bold" style="color: var(--accent-volt);">${activeStep.fullName.toUpperCase()}</span>
+              <div style="display: flex; justify-content: space-between; font-size: 12px; gap: 12px;">
+                <span class="mono-label">ACTIVE DESKS IN PARALLEL</span>
+                <span class="mono-bold" style="color: var(--accent-volt); text-align: right;">${activeDeskLabel}</span>
               </div>
               <div style="display: flex; justify-content: space-between; font-size: 12px;">
-                <span class="mono-label">DESK IN-CHARGE</span>
-                <span style="color: var(--text-bone);">${activeStep.officerName}</span>
+                <span class="mono-label">CLEARANCE PROGRESS</span>
+                <span style="color: var(--text-bone);">${clearedCount} of 5 Desks Signed</span>
               </div>
               <div style="display: flex; justify-content: space-between; font-size: 12px;">
-                <span class="mono-label">ELAPSED TIME AT DESK</span>
+                <span class="mono-label">LONGEST ACTIVE WAIT</span>
                 <span class="mono-bold" style="color: var(--text-bone);">${slaInfo.label} (LIMIT: ${slaInfo.slaHours}H)</span>
               </div>
             </div>

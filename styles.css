@@ -788,7 +788,88 @@ body {
   color: var(--text-bone);
 }
 
-/* The Sequential 5-Desk Rail Grid */
+/* Parallel Multi-Desk Two-Phase Architecture (4 Simultaneous Desks -> HOD Gate) */
+.parallel-architecture-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) auto minmax(200px, 1.15fr);
+  gap: 0;
+  align-items: stretch;
+  margin-bottom: 12px;
+}
+
+.parallel-phase-col,
+.hod-gate-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.phase-strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #0D0D11;
+  border: 1px solid var(--border-subtle);
+  border-bottom: none;
+  flex-wrap: wrap;
+}
+
+.parallel-phase-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent-volt);
+  border: 1px solid rgba(232, 255, 71, 0.28);
+  background: rgba(232, 255, 71, 0.06);
+  padding: 3px 8px;
+}
+
+.rail-grid-steps.parallel-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: 1;
+}
+
+.rail-grid-steps.single-gate {
+  grid-template-columns: 1fr;
+  flex: 1;
+}
+
+.parallel-convergence-bridge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  gap: 8px;
+}
+
+.bridge-line {
+  width: 1px;
+  flex: 1;
+  background: var(--border-subtle);
+}
+
+.bridge-line.ready {
+  background: var(--accent-volt);
+}
+
+.bridge-pill {
+  font-size: 9px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-medium);
+  background: #0B0B0E;
+  white-space: nowrap;
+}
+
+.bridge-pill.ready {
+  border-color: var(--accent-volt);
+  color: var(--accent-volt);
+  background: rgba(232, 255, 71, 0.08);
+}
+
+/* The Sequential / Grid Rail Step Cells */
 .rail-grid-steps {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -1561,6 +1642,30 @@ body {
   }
   .rail-grid-steps {
     grid-template-columns: 1fr;
+  }
+  .rail-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .rail-request-tag {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .parallel-architecture-wrap {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .rail-grid-steps.parallel-4 {
+    grid-template-columns: 1fr;
+  }
+  .parallel-convergence-bridge {
+    flex-direction: row;
+    padding: 4px 0;
+  }
+  .bridge-line {
+    width: auto;
+    height: 1px;
   }
   .rail-node-block {
     border-right: none;
