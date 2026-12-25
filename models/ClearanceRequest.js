@@ -49,7 +49,7 @@ const stepSchema = new mongoose.Schema({
   },
   slaHours: {
     type: Number,
-    default: 24
+    default: null
   },
   slaWarningSent: {
     type: Boolean,
@@ -104,6 +104,10 @@ const clearanceRequestSchema = new mongoose.Schema({
     type: String,
     enum: ['in_progress', 'approved', 'rejected', 'action_required'],
     default: 'in_progress'
+  },
+  validityMode: {
+    type: String,
+    default: 'UNLIMITED'
   },
   activeDesk: {
     type: String,

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ClearPass — Digital Clearance Protocol with QR Verification | VVCE</title>
-  <link rel="stylesheet" href="styles.css?v=7.3" />
+  <link rel="stylesheet" href="styles.css?v=7.4" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -220,8 +220,8 @@
       <!-- Clean Architectural Delay Visualization -->
       <div class="delay-viz-card">
         <div style="display: flex; align-items: center; justify-content: space-between;">
-          <span class="mono-label">DEPARTMENTAL APPROVAL DELAY BENCHMARKS</span>
-          <span class="mono-label" style="color: var(--accent-volt);">SLA TARGET: 24H</span>
+          <span class="mono-label">DEPARTMENTAL APPROVAL BENCHMARKS</span>
+          <span class="mono-label" style="color: var(--state-approved);">VALIDITY: UNLIMITED (NO 24H EXPIRY)</span>
         </div>
 
         <div class="delay-bars-grid">
@@ -267,19 +267,16 @@
         </div>
       </div>
 
-      <!-- Real-Time SLA Watchdog & Escalation Engine -->
+      <!-- Active Open Queue & Passive Wait Telemetry (Unlimited Validity) -->
       <div class="delay-viz-card" id="admin-sla-monitor-card">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
           <div>
-            <span class="mono-label" style="color: var(--accent-volt);">AUTOMATED SLA WATCHDOG (24H / 48H LIMITS)</span>
-            <h3 style="font-size: 16px; font-weight: 600; color: var(--text-bone); margin-top: 2px;">Active Desk SLA & Escalation Pipeline</h3>
+            <span class="mono-label" style="color: var(--state-approved);">UNLIMITED VALIDITY · NO TIME EXPIRATION</span>
+            <h3 style="font-size: 16px; font-weight: 600; color: var(--text-bone); margin-top: 2px;">Active Desk Queue &amp; Passive Elapsed Wait Monitor</h3>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button class="btn-stark" id="btn-run-sla-sweep" style="padding: 6px 12px; font-size: 10px;">
-              RUN SLA SWEEP
-            </button>
-            <button class="btn-volt" id="btn-test-sla-breach" style="padding: 6px 12px; font-size: 10px;">
-              SIMULATE +26H SLA BREACH ➔
+              REFRESH WAIT METRICS
             </button>
           </div>
         </div>
@@ -473,10 +470,10 @@
   <div class="toast-shelf" id="toast-shelf"></div>
 
   <!-- Scripts (Versioned to bust browser cache) -->
-  <script src="qrcode-generator.js?v=7.3"></script>
-  <script src="lib/jsQR.js?v=7.3"></script>
-  <script src="crypto-pki.js?v=7.3"></script>
-  <script src="qr-scanner-webrtc.js?v=7.3"></script>
-  <script src="app.js?v=7.3"></script>
+  <script src="qrcode-generator.js?v=7.4"></script>
+  <script src="lib/jsQR.js?v=7.4"></script>
+  <script src="crypto-pki.js?v=7.4"></script>
+  <script src="qr-scanner-webrtc.js?v=7.4"></script>
+  <script src="app.js?v=7.4"></script>
 </body>
 </html>

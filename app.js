@@ -43,7 +43,7 @@ function getActiveDeskIds(req) {
 }
 
 function computeElapsedInfo(req, specificDeskId = null) {
-  if (!req) return { elapsedHours: 0, slaHours: 24, status: 'done', label: 'DONE' };
+  if (!req) return { elapsedHours: 0, validity: 'UNLIMITED', status: 'done', label: 'DONE' };
   const steps = req.steps || [];
   let targetSteps = [];
   if (specificDeskId) {
@@ -54,15 +54,14 @@ function computeElapsedInfo(req, specificDeskId = null) {
   }
 
   if (req.status !== 'in_progress' || targetSteps.length === 0) {
-    return { elapsedHours: 0, slaHours: 24, status: 'done', label: req.elapsedWait || 'DONE' };
+    return { elapsedHours: 0, validity: 'UNLIMITED', status: 'done', label: req.elapsedWait || 'DONE' };
   }
 
-  let worst = { elapsedHours: 0, slaHours: 24, status: 'ok', label: req.elapsedWait || 'JUST NOW' };
+  let worst = { elapsedHours: 0, validity: 'UNLIMITED', status: 'ok', label: req.elapsedWait || 'JUST NOW' };
   for (const activeStep of targetSteps) {
-    const slaHours = activeStep.slaHours || 24;
     const enteredRaw = activeStep.enteredAt || req.deskEnteredAt;
     if (!enteredRaw) {
-      if (2.2 >= worst.elapsedHours) worst = { elapsedHours: 2.2, slaHours, status: 'ok', label: req.elapsedWait || '2H 14M' };
+      if (2.2 >= worst.elapsedHours) worst = { elapsedHours: 2.2, validity: 'UNLIMITED', status: 'ok', label: req.elapsedWait || '2H 14M' };
       continue;
     }
     const enteredAt = new Date(enteredRaw).getTime();
@@ -72,9 +71,8 @@ function computeElapsedInfo(req, specificDeskId = null) {
     const hrs = Math.floor(totalMins / 60);
     const mins = totalMins % 60;
     const label = hrs === 0 ? `${mins}M` : `${hrs}H ${String(mins).padStart(2, '0')}M`;
-    const status = elapsedHours >= slaHours ? 'breach' : (elapsedHours >= slaHours * 0.75 ? 'warn' : 'ok');
     if (elapsedHours >= worst.elapsedHours) {
-      worst = { elapsedHours, slaHours, status, label };
+      worst = { elapsedHours, validity: 'UNLIMITED', status: 'ok', label };
     }
   }
   return worst;
@@ -546,6 +544,7 @@ class StateStore {
       type: data.type,
       purpose: data.purpose,
       status: 'in_progress',
+      validityMode: 'UNLIMITED',
       createdAt: formattedDate,
       updatedAt: formattedDate,
       certificateHash: null,
@@ -555,11 +554,11 @@ class StateStore {
       deskEnteredAt: nowIso,
       elapsedWait: 'JUST NOW',
       steps: [
-        { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana (Chief Librarian)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: 24 },
-        { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P (Hostel Warden)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: 48 },
-        { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: 24 },
-        { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K (Lab In-charge)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: 24 },
-        { order: 5, deskId: 'hod', deskName: 'HOD', fullName: 'HOD - Dept. of CSE (AIML)', officerName: 'Dr Aditya CR (Prof & HOD)', status: 'pending', remarks: null, timestamp: null, slaHours: 24 }
+        { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana (Chief Librarian)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: null },
+        { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P (Hostel Warden)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: null },
+        { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: null },
+        { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K (Lab In-charge)', status: 'active', remarks: null, timestamp: null, enteredAt: nowIso, slaHours: null },
+        { order: 5, deskId: 'hod', deskName: 'HOD', fullName: 'HOD - Dept. of CSE (AIML)', officerName: 'Dr Aditya CR (Prof & HOD)', status: 'pending', remarks: null, timestamp: null, slaHours: null }
       ]
     };
 
@@ -574,9 +573,9 @@ class StateStore {
         channel: 'EMAIL_SIMULATED',
         recipientEmail: (studentObj && studentObj.email) || `${user.usn.toLowerCase()}@vvce.ac.in`,
         recipientRole: 'student',
-        deskId: 'library',
-        subject: `[ClearPass] Clearance Protocol ${newId} Initiated`,
-        message: `Routed to Central Library (24H SLA).`
+        deskId: 'parallel',
+        subject: `[ClearPass] ${newId} Dispatched to 4 Desks in Parallel`,
+        message: `Dispatched to Library, Hostel, Accounts & Lab simultaneously (Validity: Unlimited).`
       });
     } else {
       this.pendingSyncOps++;
@@ -780,75 +779,17 @@ class StateStore {
       } catch (e) {}
     }
 
-    let count = 0;
     for (const req of this.state.requests) {
-      if (req.status !== 'in_progress' || !req.activeDesk) continue;
-      const step = req.steps.find(s => s.deskId === req.activeDesk && s.status === 'active');
-      if (!step) continue;
+      if (req.status !== 'in_progress') continue;
       const info = computeElapsedInfo(req);
       req.elapsedWait = info.label;
-      if (info.status === 'breach' && !step.slaBreachEscalated) {
-        step.slaBreachEscalated = true;
-        step.slaWarningSent = true;
-        count++;
-        this.pushLocalNotification({
-          request: req,
-          eventType: 'SLA_BREACH_ESCALATION',
-          channel: 'WEBHOOK_DISPATCH',
-          recipientEmail: `${DESK_EMAILS[step.deskId] || 'desk@vvce.ac.in'}, hod.aiml@vvce.ac.in, dean.academics@vvce.ac.in`,
-          recipientRole: 'admin',
-          deskId: step.deskId,
-          subject: `[SLA BREACH ESCALATION] ${req.id} stalled ${info.label} at ${step.fullName} (Limit: ${info.slaHours}H)`,
-          message: `Exceeded ${info.slaHours}H SLA. Auto-escalated to HOD & Dean Academics.`,
-          webhookPayload: { eventType: 'SLA_BREACH_ESCALATION', protocolId: req.id, deskId: step.deskId, elapsedHours: Number(info.elapsedHours.toFixed(2)) }
-        });
-      } else if (info.status === 'warn' && !step.slaWarningSent) {
-        step.slaWarningSent = true;
-        count++;
-        this.pushLocalNotification({
-          request: req,
-          eventType: 'SLA_WARNING',
-          channel: 'EMAIL_SIMULATED',
-          recipientEmail: DESK_EMAILS[step.deskId] || 'desk@vvce.ac.in',
-          recipientRole: 'officer',
-          deskId: step.deskId,
-          subject: `[SLA WARNING 75%] ${req.id} approaching ${info.slaHours}H limit at ${step.fullName}`,
-          message: `Waiting ${info.label}. Please triage before SLA breach.`
-        });
-      }
     }
     this.save();
-    return count;
+    return 0;
   }
 
   async simulateSlaBreach() {
-    if (this.syncMode !== 'local_cache') {
-      try {
-        const res = await fetch('/api/sla/simulate', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ hoursElapsed: 26 })
-        });
-        if (res.ok) {
-          await this.pullFromCloud();
-          return await res.json();
-        }
-      } catch (e) {}
-    }
-
-    const target = this.state.requests.find(r => r.status === 'in_progress');
-    if (!target) return null;
-    const backdated = new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString();
-    target.deskEnteredAt = backdated;
-    const step = target.steps.find(s => s.deskId === target.activeDesk && s.status === 'active');
-    if (step) {
-      step.enteredAt = backdated;
-      step.slaWarningSent = false;
-      step.slaBreachEscalated = false;
-    }
-    const triggered = await this.runSlaSweep();
-    return { success: true, requestId: target.id, triggered };
+    return { success: false, validityMode: 'UNLIMITED' };
   }
 
   async markNotificationsRead() {
@@ -955,20 +896,8 @@ class ClearPassUI {
     const sweepBtn = document.getElementById('btn-run-sla-sweep');
     if (sweepBtn) {
       sweepBtn.addEventListener('click', async () => {
-        const triggered = await store.runSlaSweep();
-        this.showToast(`SLA WATCHDOG SWEEP COMPLETE (${triggered} NEW ALERT${triggered === 1 ? '' : 'S'} DISPATCHED)`);
-      });
-    }
-
-    const simBreachBtn = document.getElementById('btn-test-sla-breach');
-    if (simBreachBtn) {
-      simBreachBtn.addEventListener('click', async () => {
-        const res = await store.simulateSlaBreach();
-        if (res && res.success) {
-          this.showToast(`SLA BREACH SIMULATED FOR ${res.requestId}: ESCALATED TO HOD & DEAN`);
-        } else {
-          this.showToast('NO ACTIVE IN-PROGRESS REQUEST AVAILABLE FOR SLA TEST');
-        }
+        await store.runSlaSweep();
+        this.showToast('OPEN QUEUE WAIT METRICS REFRESHED · VALIDITY: UNLIMITED');
       });
     }
 
@@ -1321,7 +1250,7 @@ class ClearPassUI {
     const parallelSteps = (activeReq.steps || []).filter(s => s.deskId !== 'hod');
     const hodStep = (activeReq.steps || []).find(s => s.deskId === 'hod');
     const slaInfo = computeElapsedInfo(activeReq);
-    const slaLabel = slaInfo.status === 'breach' ? 'SLA BREACHED · ESCALATED' : (slaInfo.status === 'warn' ? 'SLA WARNING' : `SLA ${slaInfo.slaHours}H`);
+    const validityLabel = 'VALIDITY: UNLIMITED · NO EXPIRY';
 
     railContainer.innerHTML = `
       <div class="rail-card-header">
@@ -1333,7 +1262,7 @@ class ClearPassUI {
         </div>
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           ${activeSteps.length > 0 ? `
-            <span class="sla-pill ${slaInfo.status}">${slaLabel}</span>
+            <span class="sla-pill ok">${validityLabel}</span>
             <div class="mono-label" style="color: var(--accent-volt); display: flex; align-items: center; gap: 6px;">
               <span class="volt-dot" style="width: 6px; height: 6px;"></span>
               <span>PARALLEL ACTIVE (${activeSteps.length}): ${activeLabels.join(' · ')} · ${slaInfo.label}</span>
@@ -1584,7 +1513,7 @@ class ClearPassUI {
             ${step.status === 'active' ? `
               <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                 <span>${slaInfo.label}</span>
-                <span class="sla-pill ${slaInfo.status}" style="font-size: 9px; padding: 2px 6px;">${slaInfo.status === 'breach' ? 'BREACHED' : `${slaInfo.slaHours}H SLA`}</span>
+                <span class="sla-pill ok" style="font-size: 9px; padding: 2px 6px;">UNLIMITED</span>
               </div>
             ` : 'COMPLETED'}
           </td>
@@ -1617,8 +1546,8 @@ class ClearPassUI {
                     <span class="mono-bold">${step.fullName}</span>
                   </div>
                   <div class="dossier-col">
-                    <span class="mono-label">SLA TARGET</span>
-                    <span class="mono-bold" style="color: var(--text-slate);">${step.slaHours || 24} HOURS MAXIMUM</span>
+                    <span class="mono-label">VALIDITY POLICY</span>
+                    <span class="mono-bold" style="color: var(--state-approved);">UNLIMITED · NO EXPIRATION</span>
                   </div>
                 </div>
 
@@ -1734,25 +1663,22 @@ class ClearPassUI {
               <tr>
                 <th>PROTOCOL ID</th>
                 <th>STUDENT</th>
-                <th>ACTIVE DESK</th>
-                <th>ELAPSED / LIMIT</th>
-                <th>SLA STATUS</th>
+                <th>ACTIVE DESKS</th>
+                <th>ELAPSED WAIT</th>
+                <th>VALIDITY POLICY</th>
               </tr>
             </thead>
             <tbody>
               ${activeReqs.map(req => {
                 const info = computeElapsedInfo(req);
-                const statusText = info.status === 'breach'
-                  ? 'SLA BREACHED · ESCALATED TO HOD'
-                  : (info.status === 'warn' ? 'WARNING (>=75% SLA)' : 'WITHIN SLA');
                 const activeNames = getActiveDeskIds(req).map(d => d.toUpperCase()).join(' · ') || 'HOD';
                 return `
                   <tr>
                     <td class="mono-bold" style="color: var(--accent-volt);">${req.id}</td>
                     <td>${req.studentName} <span class="mono-label">(${req.usn})</span></td>
                     <td class="mono-label">${activeNames}</td>
-                    <td class="mono-label">${info.label} / ${info.slaHours}H</td>
-                    <td><span class="sla-pill ${info.status}">${statusText}</span></td>
+                    <td class="mono-label">OPEN ${info.label}</td>
+                    <td><span class="sla-pill ok">UNLIMITED · NO EXPIRY</span></td>
                   </tr>
                 `;
               }).join('')}
@@ -1871,8 +1797,8 @@ class ClearPassUI {
                 <span style="color: var(--text-bone);">${clearedCount} of 5 Desks Signed</span>
               </div>
               <div style="display: flex; justify-content: space-between; font-size: 12px;">
-                <span class="mono-label">LONGEST ACTIVE WAIT</span>
-                <span class="mono-bold" style="color: var(--text-bone);">${slaInfo.label} (LIMIT: ${slaInfo.slaHours}H)</span>
+                <span class="mono-label">OPEN WAIT DURATION</span>
+                <span class="mono-bold" style="color: var(--text-bone);">${slaInfo.label} · VALIDITY: UNLIMITED</span>
               </div>
             </div>
 
