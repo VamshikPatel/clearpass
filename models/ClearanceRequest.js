@@ -107,7 +107,11 @@ const clearanceRequestSchema = new mongoose.Schema({
   },
   activeDesk: {
     type: String,
-    default: 'library'
+    default: null
+  },
+  activeDesks: {
+    type: [String],
+    default: ['library', 'hostel', 'accounts', 'lab']
   },
   deskEnteredAt: {
     type: Date,

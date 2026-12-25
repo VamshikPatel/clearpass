@@ -199,15 +199,24 @@ async function ensureDatabase() {
 
 ensureDatabase();
 
+const PARALLEL_DESK_IDS = ['library', 'hostel', 'accounts', 'lab'];
+
 // Normalize DB documents for consistent frontend shape
 function serializeRequest(doc) {
   const plain = doc.toObject ? doc.toObject() : { ...doc };
+  const steps = Array.isArray(plain.steps) ? plain.steps : [];
+  const derivedActive = steps.filter(s => s.status === 'active').map(s => s.deskId);
+  const activeDesks = derivedActive.length > 0
+    ? derivedActive
+    : (Array.isArray(plain.activeDesks) ? plain.activeDesks : (plain.activeDesk ? [plain.activeDesk] : []));
   return {
     ...plain,
     id: plain.requestId || plain.id,
     requestId: plain.requestId || plain.id,
     dept: plain.department || plain.dept || 'CSE (AIML)',
-    sem: plain.semester || plain.sem || '05'
+    sem: plain.semester || plain.sem || '05',
+    activeDesks,
+    activeDesk: activeDesks[0] || null
   };
 }
 
@@ -377,15 +386,19 @@ app.post('/api/requests', requireRole('student'), async (req, res) => {
     const now = new Date();
     const reqId = requestId || `CP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const steps = DEFAULT_DESKS.map(d => ({
-      ...d,
-      status: d.order === 1 ? 'active' : 'pending',
-      remarks: null,
-      timestamp: null,
-      enteredAt: d.order === 1 ? now : null,
-      slaWarningSent: false,
-      slaBreachEscalated: false
-    }));
+    // Parallel Multi-Desk Fan-Out: Desks 1-4 active simultaneously; HOD waits for 4/4 completion
+    const steps = DEFAULT_DESKS.map(d => {
+      const isParallel = PARALLEL_DESK_IDS.includes(d.deskId);
+      return {
+        ...d,
+        status: isParallel ? 'active' : 'pending',
+        remarks: null,
+        timestamp: null,
+        enteredAt: isParallel ? now : null,
+        slaWarningSent: false,
+        slaBreachEscalated: false
+      };
+    });
 
     const reqPayload = {
       requestId: reqId,
@@ -396,22 +409,23 @@ app.post('/api/requests', requireRole('student'), async (req, res) => {
       type: type || 'Semester No-Dues Clearance',
       purpose: purpose || 'End-Term Examination Hall Ticket Eligibility',
       status: 'in_progress',
-      activeDesk: 'library',
+      activeDesk: PARALLEL_DESK_IDS[0],
+      activeDesks: [...PARALLEL_DESK_IDS],
       deskEnteredAt: now,
       elapsedWait: 'JUST NOW',
       steps,
       auditTrail: [{
-        action: 'INITIATED',
+        action: 'INITIATED_PARALLEL',
         actor: authUser.name || 'VVCE Student',
         desk: 'STUDENT_PORTAL',
-        details: `Initiated ${type || 'Clearance Request'}`
+        details: `Dispatched ${type || 'Clearance Request'} simultaneously to Library, Hostel, Accounts, and Lab`
       }]
     };
 
     const notifs = await createTransitionNotifications({
       eventType: 'REQUEST_INITIATED',
       request: reqPayload,
-      deskId: 'library'
+      deskId: 'parallel'
     });
 
     let savedReq;
@@ -452,6 +466,10 @@ app.post('/api/requests/:id/action', requireRole('officer'), async (req, res) =>
     const now = new Date();
     const timeStr = formatIstTimestamp(now);
 
+    if (!['approve', 'correction', 'reject'].includes(action)) {
+      return res.status(400).json({ error: 'Invalid triage action' });
+    }
+
     let reqDoc;
     if (isMongoReady()) {
       reqDoc = await ClearanceRequest.findOne({ requestId: id });
@@ -465,33 +483,71 @@ app.post('/api/requests/:id/action', requireRole('officer'), async (req, res) =>
     const stepIndex = reqDoc.steps.findIndex(s => s.deskId === deskId);
     if (stepIndex === -1) return res.status(400).json({ error: 'Desk not in chain' });
 
-    const step = reqDoc.steps[stepIndex];
+    const existingStep = reqDoc.steps[stepIndex];
+    if (deskId === 'hod') {
+      const prereqIncomplete = PARALLEL_DESK_IDS.some(pid => {
+        const s = reqDoc.steps.find(st => st.deskId === pid);
+        return !s || s.status !== 'completed';
+      });
+      if (prereqIncomplete) {
+        return res.status(400).json({ error: 'All 4 parallel desks (Library, Hostel, Accounts, Lab) must be completed before HOD sign-off.' });
+      }
+    }
+    if (existingStep.status === 'pending' && deskId !== 'hod') {
+      return res.status(400).json({ error: 'Desk step is not currently active.' });
+    }
+
+    const stepRemark = action === 'approve'
+      ? (remarks || 'Clearance verified. Zero outstanding dues.')
+      : (action === 'correction'
+        ? (remarks || 'Action required: Student must resolve pending dues.')
+        : (remarks || 'Clearance rejected by desk authority.'));
+
+    const nextStepStatus = action === 'approve' ? 'completed' : action;
+    const auditEntry = {
+      action: action.toUpperCase(),
+      actor: officerName || existingStep.officerName,
+      desk: deskId.toUpperCase(),
+      details: stepRemark
+    };
+
+    // Atomic positional update on the targeted desk step so parallel officers never overwrite each other
+    if (isMongoReady()) {
+      const setFields = {
+        'steps.$.status': nextStepStatus,
+        'steps.$.remarks': stepRemark
+      };
+      if (officerName) setFields['steps.$.officerName'] = officerName;
+      if (action === 'approve') {
+        setFields['steps.$.timestamp'] = timeStr;
+        setFields['steps.$.completedAt'] = now;
+      }
+      reqDoc = await ClearanceRequest.findOneAndUpdate(
+        { requestId: id, 'steps.deskId': deskId },
+        { $set: setFields, $push: { auditTrail: auditEntry } },
+        { new: true }
+      );
+    } else {
+      const step = reqDoc.steps[stepIndex];
+      step.status = nextStepStatus;
+      step.remarks = stepRemark;
+      if (officerName) step.officerName = officerName;
+      if (action === 'approve') {
+        step.timestamp = timeStr;
+        step.completedAt = now.toISOString();
+      }
+      reqDoc.auditTrail = reqDoc.auditTrail || [];
+      reqDoc.auditTrail.push(auditEntry);
+    }
+
     let eventType = null;
     let nextDeskId = null;
 
     if (action === 'approve') {
-      step.status = 'completed';
-      step.remarks = remarks || 'Clearance verified. Zero outstanding dues.';
-      step.timestamp = timeStr;
-      step.completedAt = now;
-      if (officerName) step.officerName = officerName;
-
-      if (stepIndex < reqDoc.steps.length - 1) {
-        const nextStep = reqDoc.steps[stepIndex + 1];
-        nextStep.status = 'active';
-        nextStep.enteredAt = now;
-        nextStep.slaWarningSent = false;
-        nextStep.slaBreachEscalated = false;
-        reqDoc.status = 'in_progress';
-        reqDoc.activeDesk = nextStep.deskId;
-        reqDoc.deskEnteredAt = now;
-        reqDoc.elapsedWait = '1M';
-        eventType = 'DESK_APPROVED';
-        nextDeskId = nextStep.deskId;
-      } else {
-        // Final HOD sanction: sign with Institutional ECDSA P-256 Private Key
+      if (deskId === 'hod') {
         reqDoc.status = 'approved';
         reqDoc.activeDesk = null;
+        reqDoc.activeDesks = [];
         reqDoc.elapsedWait = 'FULLY CLEARED';
         const pkiProof = signCertificate(reqDoc, now.toISOString());
         reqDoc.certificateHash = pkiProof.certificateHash;
@@ -501,32 +557,42 @@ app.post('/api/requests/:id/action', requireRole('officer'), async (req, res) =>
         reqDoc.signedPayload = pkiProof.signedPayload;
         reqDoc.qrVerificationUrl = `/?verify=${reqDoc.requestId || reqDoc.id}`;
         eventType = 'CERTIFICATE_ISSUED';
+      } else {
+        const allParallelDone = PARALLEL_DESK_IDS.every(pid => {
+          const s = reqDoc.steps.find(st => st.deskId === pid);
+          return s && s.status === 'completed';
+        });
+        const hodStep = reqDoc.steps.find(s => s.deskId === 'hod');
+        if (allParallelDone && hodStep && hodStep.status === 'pending') {
+          hodStep.status = 'active';
+          hodStep.enteredAt = isMongoReady() ? now : now.toISOString();
+          hodStep.slaWarningSent = false;
+          hodStep.slaBreachEscalated = false;
+          nextDeskId = 'hod';
+        }
+        const remainingActive = reqDoc.steps.filter(s => s.status === 'active').map(s => s.deskId);
+        const hasCorrection = reqDoc.steps.some(s => s.status === 'correction');
+        reqDoc.status = hasCorrection ? 'action_required' : 'in_progress';
+        reqDoc.activeDesks = remainingActive;
+        reqDoc.activeDesk = remainingActive[0] || null;
+        reqDoc.deskEnteredAt = now;
+        eventType = 'DESK_APPROVED';
       }
     } else if (action === 'correction') {
-      step.status = 'correction';
-      step.remarks = remarks || 'Action required: Student must resolve pending dues.';
+      const remainingActive = reqDoc.steps.filter(s => s.status === 'active').map(s => s.deskId);
       reqDoc.status = 'action_required';
+      reqDoc.activeDesks = remainingActive;
+      reqDoc.activeDesk = remainingActive[0] || null;
       eventType = 'CORRECTION_REQUESTED';
     } else if (action === 'reject') {
-      step.status = 'rejected';
-      step.remarks = remarks || 'Clearance rejected by desk authority.';
       reqDoc.status = 'rejected';
+      reqDoc.activeDesks = [];
       reqDoc.activeDesk = null;
       eventType = 'REQUEST_REJECTED';
-    } else {
-      return res.status(400).json({ error: 'Invalid triage action' });
     }
 
-    reqDoc.auditTrail = reqDoc.auditTrail || [];
-    reqDoc.auditTrail.push({
-      action: action.toUpperCase(),
-      actor: officerName || step.officerName,
-      desk: deskId.toUpperCase(),
-      details: step.remarks || ''
-    });
-
     const notifs = eventType
-      ? await createTransitionNotifications({ eventType, request: reqDoc, deskId, remarks: step.remarks, nextDeskId })
+      ? await createTransitionNotifications({ eventType, request: reqDoc, deskId, remarks: stepRemark, nextDeskId })
       : [];
 
     if (isMongoReady()) {
@@ -692,12 +758,11 @@ app.post('/api/sla/simulate', requireRole('admin'), async (req, res) => {
         : await ClearanceRequest.findOne({ status: 'in_progress' });
       if (!target) return res.status(404).json({ error: 'No active in-progress request to test SLA' });
       target.deskEnteredAt = backdated;
-      const step = target.steps.find(s => s.deskId === target.activeDesk && s.status === 'active');
-      if (step) {
+      target.steps.filter(s => s.status === 'active').forEach(step => {
         step.enteredAt = backdated;
         step.slaWarningSent = false;
         step.slaBreachEscalated = false;
-      }
+      });
       target.elapsedWait = formatElapsedWait(now.getTime() - backdated.getTime());
       await target.save();
     } else {
@@ -707,12 +772,11 @@ app.post('/api/sla/simulate', requireRole('admin'), async (req, res) => {
         : store.requests.find(r => r.status === 'in_progress');
       if (!target) return res.status(404).json({ error: 'No active in-progress request to test SLA' });
       target.deskEnteredAt = backdated.toISOString();
-      const step = target.steps.find(s => s.deskId === target.activeDesk && s.status === 'active');
-      if (step) {
+      target.steps.filter(s => s.status === 'active').forEach(step => {
         step.enteredAt = backdated.toISOString();
         step.slaWarningSent = false;
         step.slaBreachEscalated = false;
-      }
+      });
       target.elapsedWait = formatElapsedWait(now.getTime() - backdated.getTime());
       saveFallbackStore();
     }
