@@ -93,11 +93,11 @@ app.use((req, res, next) => {
 });
 
 const DEFAULT_DESKS = [
-  { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana (Chief Librarian)', slaHours: 24 },
-  { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P (Hostel Warden)', slaHours: 48 },
-  { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', slaHours: 24 },
-  { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K (Lab In-charge)', slaHours: 24 },
-  { order: 5, deskId: 'hod', deskName: 'HOD', fullName: 'HOD - Dept. of CSE (AIML)', officerName: 'Dr Aditya CR (Prof & HOD)', slaHours: 24 }
+  { order: 1, deskId: 'library', deskName: 'Library', fullName: 'Central Library', officerName: 'Dr H Nayana (Chief Librarian)', slaHours: null },
+  { order: 2, deskId: 'hostel', deskName: 'Hostel', fullName: 'Campus Hostel Office', officerName: 'Girish P (Hostel Warden)', slaHours: null },
+  { order: 3, deskId: 'accounts', deskName: 'Accounts', fullName: 'Accounts & Fee Section', officerName: 'Accounts Officer (Desk 3)', slaHours: null },
+  { order: 4, deskId: 'lab', deskName: 'Lab', fullName: 'AIML Department Labs', officerName: 'Prof Rashmi K (Lab In-charge)', slaHours: null },
+  { order: 5, deskId: 'hod', deskName: 'HOD', fullName: 'HOD - Dept. of CSE (AIML)', officerName: 'Dr Aditya CR (Prof & HOD)', slaHours: null }
 ];
 
 // SSE Clients for real-time cross-device updates
@@ -209,12 +209,13 @@ function serializeRequest(doc) {
   const activeDesks = derivedActive.length > 0
     ? derivedActive
     : (Array.isArray(plain.activeDesks) ? plain.activeDesks : (plain.activeDesk ? [plain.activeDesk] : []));
-  return {
+    return {
     ...plain,
     id: plain.requestId || plain.id,
     requestId: plain.requestId || plain.id,
     dept: plain.department || plain.dept || 'CSE (AIML)',
     sem: plain.semester || plain.sem || '05',
+    validityMode: 'UNLIMITED',
     activeDesks,
     activeDesk: activeDesks[0] || null
   };
@@ -409,6 +410,7 @@ app.post('/api/requests', requireRole('student'), async (req, res) => {
       type: type || 'Semester No-Dues Clearance',
       purpose: purpose || 'End-Term Examination Hall Ticket Eligibility',
       status: 'in_progress',
+      validityMode: 'UNLIMITED',
       activeDesk: PARALLEL_DESK_IDS[0],
       activeDesks: [...PARALLEL_DESK_IDS],
       deskEnteredAt: now,
@@ -733,57 +735,26 @@ app.post('/api/notifications/mark-read', requireAuth, async (req, res) => {
   }
 });
 
-// POST trigger on-demand SLA sweep (Admin only)
+// POST refresh passive elapsed wait metrics (Validity: UNLIMITED — never triggers breach/escalation)
 app.post('/api/sla/evaluate', requireRole('admin'), async (req, res) => {
   try {
     const notifications = await runSlaSweep(new Date());
-    res.json({ success: true, triggeredCount: notifications.length, notifications });
+    res.json({ success: true, validityMode: 'UNLIMITED', triggeredCount: notifications.length, notifications });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST simulate elapsed hours on an active request (Admin only)
+// POST passive wait metrics disabled for breach simulation under UNLIMITED validity
 app.post('/api/sla/simulate', requireRole('admin'), async (req, res) => {
   try {
-    await ensureDatabase();
-    const { requestId, hoursElapsed = 26 } = req.body || {};
-    const now = new Date();
-    const backdated = new Date(now.getTime() - Number(hoursElapsed) * 60 * 60 * 1000);
-
-    let target = null;
-    if (isMongoReady()) {
-      target = requestId
-        ? await ClearanceRequest.findOne({ requestId })
-        : await ClearanceRequest.findOne({ status: 'in_progress' });
-      if (!target) return res.status(404).json({ error: 'No active in-progress request to test SLA' });
-      target.deskEnteredAt = backdated;
-      target.steps.filter(s => s.status === 'active').forEach(step => {
-        step.enteredAt = backdated;
-        step.slaWarningSent = false;
-        step.slaBreachEscalated = false;
-      });
-      target.elapsedWait = formatElapsedWait(now.getTime() - backdated.getTime());
-      await target.save();
-    } else {
-      const store = loadFallbackStore();
-      target = requestId
-        ? store.requests.find(r => r.requestId === requestId || r.id === requestId)
-        : store.requests.find(r => r.status === 'in_progress');
-      if (!target) return res.status(404).json({ error: 'No active in-progress request to test SLA' });
-      target.deskEnteredAt = backdated.toISOString();
-      target.steps.filter(s => s.status === 'active').forEach(step => {
-        step.enteredAt = backdated.toISOString();
-        step.slaWarningSent = false;
-        step.slaBreachEscalated = false;
-      });
-      target.elapsedWait = formatElapsedWait(now.getTime() - backdated.getTime());
-      saveFallbackStore();
-    }
-
-    const alerts = await runSlaSweep(now);
-    broadcastSync('sla_simulated', { requestId: target.requestId || target.id, alerts });
-    res.json({ success: true, requestId: target.requestId || target.id, alerts });
+    const notifications = await runSlaSweep(new Date());
+    res.json({
+      success: true,
+      validityMode: 'UNLIMITED',
+      message: 'All desks enforce Unlimited validity (no 24H/48H expiration or breach escalation).',
+      alerts: notifications
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
