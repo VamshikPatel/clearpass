@@ -47,3 +47,20 @@ python server.py
 ```
 Or double-click `run_clearpass.bat`.  
 Access at: `https://clearpass-vvce.vercel.app`
+
+---
+
+### Launch Video (Remotion)
+The `clearpass-hook/` directory contains the 7.03-second (`1920×1080`, `60 fps`) pinned-logo viral hook launch film project built with Remotion.
+
+```bash
+cd clearpass-hook
+npm install
+npm run brand -- https://clearpass-vvce.vercel.app
+npm run render
+```
+
+- Preview and scrub scenes interactively with `npm run studio`.
+- Generate a contact sheet of all 30 scenes with `npm run sheet` (requires `ffmpeg` with `select`/`tile` filter support on `PATH`).
+- Optional audio: place a licensed, CC0, or self-made audio clip inside `clearpass-hook/public/brand/`, set `"sound"` in `clearpass-hook/src/brand.json`, and re-run `npm run render`.
+- Generated media and brand captures (`out/`, `public/`, `src/brand.json`) are intentionally gitignored. Note that the first second flashes rapidly between light, dark, and `#E8FF47`.
